@@ -1,267 +1,128 @@
-# Campus deployment
+# GPU deployment
 
-TechniView runs as two independent Docker Compose projects on separate campus
-Linux VMs. The application VM runs Caddy, FastAPI, the application workers,
-MySQL, Prometheus, and Grafana. The runner VM runs standalone go-judge. The runner
-VM executes untrusted student code and must not share a host with student data.
+The supported pilot setup runs the frontend, API, workers, MySQL, monitoring,
+and go-judge on the GPU host. It needs Docker Compose access, `openssl`, and
+`curl`; it does not need sudo. Docker itself must be able to run privileged
+containers with cgroup v2 for go-judge.
 
-## Campus network requirements
+## First setup
 
-- Publish ports 80 and 443 on the application VM for the website and HTTPS.
-- Grafana binds to the application VM's loopback address on port 3000. Reach it
-  through an SSH tunnel from an administrator workstation. Prometheus has no
-  published host port.
-- Bind go-judge to the runner VM's private address. Allow inbound port 5050
-  only from the application VM's private address.
-- Do not publish MySQL or any other runner port.
-- Point the public DNS name at the application VM. Caddy obtains and renews the
-  HTTPS certificate, so ports 80 and 443 must be reachable for certificate
-  validation.
-
-Request an initial 4 vCPU / 8 GiB application VM and an 8 vCPU / 16 GiB runner
-VM. Set `API_WORKERS`, `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, and
-`APP_WORKER_REPLICAS` and `DIRECT_WORKER_PROCESSES` in `.env.production` after load testing. API workers handle
-concurrent HTTP requests; the database pool settings bound each process's
-connections and must fit under MySQL's connection limit; application worker
-replicas claim and process queued submissions concurrently. Allocate enough CPU
-and memory for the selected counts. The Compose files cap service CPU and memory
-use within those budgets. Treat these as starting sizes
-and adjust them from the assignment load test.
-
-The application commits each case attempt before calling go-judge. After a worker
-crash or ambiguous response, recovery marks that case unknown without rerunning
-it. Remaining unstarted cases continue after the worker lease expires.
-
-Use encrypted campus storage for both VMs. TechniView stores submission code and
-results in MySQL. The execution service does not keep a second submission database.
-
-The runner needs Linux kernel 6.1 or newer and cgroup v2. Its worker requires
-privileged mode for go-judge, with a private cgroup namespace and no host cgroup
-bind mount. Compose gives the runner a read-only root filesystem, a tmpfs at
-`/tmp`, and `no-new-privileges:true`. Student processes run with UID and GID
-1536, no effective capabilities, and go-judge's built-in seccomp filter. Their
-network namespace cannot reach the application API, MySQL, the runner API, or a
-peer on a separate Docker bridge. The runner container itself remains
-privileged and can make outbound connections. Keep the VM dedicated to code
-execution, patch it promptly, restrict SSH to campus administrators, and never
-give application users access to the Docker daemon. Expose port 5050 only on the
-runner's private interface. The campus firewall must allow that port only from
-the application VM.
-
-## Configure each VM
-
-Check out the same reviewed release on both VMs. Keep the Compose files and
-application code read-only to the service accounts. Create private environment
-files from the matching examples. Each file contains only that VM's credentials.
-Set their permissions to `0600`; do not copy either file into Git or a shared
-backup that lacks access controls.
-
-On the application VM, create `/etc/techniview/secrets` with mode `0700` and
-create these files with unique values: `mysql_root_password`, `mysql_password`,
-`email_signing_key` (at least 32 random bytes), and `resend_api_key`. Make the
-files readable inside the non-root API container, for example owner `root` and
-mode `0444`; the parent directory remains accessible only to root. The Compose
-stack mounts each secret only into the services that need it.
-
-Generate the database passwords and signing key with `openssl rand -hex 32`.
-Put the verified provider key in `resend_api_key`. Keep the complete secret
-directory backed up using campus-approved encrypted secret storage.
-
-On the runner VM, set `RUNNER_PRIVATE_BIND_IP` to its private interface address.
-The runner needs no separate database or secret files. Start the runner:
+From the repository checkout on the GPU host:
 
 ```sh
-docker compose --env-file .env.runner.production \
-  -f compose.runner.production.yml pull
-docker compose --env-file .env.runner.production \
-  -f compose.runner.production.yml up -d
-docker compose --env-file .env.runner.production \
-  -f compose.runner.production.yml ps
+./scripts/gpu-deploy init
 ```
 
-On the application VM, set `RUNNER_PRIVATE_HOST` to the runner's private address,
-`PUBLIC_HOST` to the DNS name, and unique MySQL and email secrets. Start the app:
+On its first run, this creates `.env.production` with mode `0600` and generates
+a Grafana password. Set `PUBLIC_HOST` to the GPU's public hostname, then run
+`init` again. The default email mode is `capture`, so Resend is not required
+for pilot testing. It creates missing secrets under
+`$HOME/.local/share/techniview/secrets`, prepares Docker-managed copies for the
+NFS-backed home directory, builds the app images from this checkout, starts the
+services, waits for health checks, and seeds the demo accounts once. It does
+not replace existing secrets or remove database data.
+
+Demo sign-ins:
+
+- Teacher: `teacher@techniview.local` / `teacher-demo`
+- Student: `student@techniview.local` / `student-demo`
+
+These are fixed test credentials. Keep the deployment limited to the intended
+VPN audience and remove or change the demo accounts before any broader access.
+
+## Everyday commands
 
 ```sh
-docker compose --env-file .env.production \
-  -f compose.production.yml pull
-docker compose --env-file .env.production \
-  -f compose.production.yml up -d
-docker compose --env-file .env.production \
-  -f compose.production.yml ps
+./scripts/gpu-deploy doctor
+./scripts/gpu-deploy deploy
+./scripts/gpu-deploy warm-ollama
+./scripts/gpu-deploy status
+./scripts/gpu-deploy logs backend app_worker go-judge
+./scripts/gpu-deploy mail
+./scripts/gpu-deploy down
 ```
 
-The application startup applies Alembic migrations and imports the reviewed
-problem catalog. It does not create demo users. Provision the first professor
-interactively:
+`deploy` rebuilds the backend and frontend from the current checkout. `down`
+stops containers but preserves named volumes. Do not use `docker compose down
+--volumes` unless you intend to erase persistent data. To use a different env
+file, set `TECHNIVIEW_ENV_FILE=/path/to/file` before invoking the script.
+
+The script copies source secrets and monitoring configuration into Docker
+volumes because the system Docker daemon cannot bind-mount the GPU host's NFS
+home. These volumes survive container recreation. The preparation script refuses
+to overwrite a changed secret already copied into a Docker volume; secret
+rotation needs an explicit volume update procedure. Keep the source files in
+your private home directory and do not print their contents into shared logs.
+
+## Public URL
+
+The app listens on `127.0.0.1:8080` by default. The GPU host's HTTPS proxy must
+route both `/techniview` and `/techniview/*` to `http://127.0.0.1:8080` while
+preserving the path prefix. `doctor` checks the local app route; it cannot add
+the campus proxy route or make an unreachable public port available. If port
+8080 is occupied, change `FRONTEND_PORT` in `.env.production` and have the
+proxy operator target that port.
+
+For an HTTP SSH tunnel before the HTTPS proxy is available, start the app with
+`COOKIE_SECURE=false ./scripts/gpu-deploy deploy`. Some browsers otherwise
+drop the production `Secure` session cookie and redirect back to login. Keep
+the tunnel bound to localhost. Once the public HTTPS route is ready, run
+`./scripts/gpu-deploy deploy` without the override to restore secure cookies.
+
+Grafana is available on `127.0.0.1:3000`; use an SSH tunnel to view it. MySQL,
+Prometheus, and go-judge have no published host ports. The runner is privileged
+and shares a host with application data in this pilot layout. Restrict Docker
+access to trusted operators and keep the deployment behind the campus VPN.
+
+## Configuration
+
+The checked-in `.env.production.example` contains the supported settings and
+chosen starting capacity: 16 go-judge execution slots, a 24-CPU runner quota,
+four app-worker replicas with four processes each, and two API workers. The
+runner quota is a ceiling, not a reservation. Change `PUBLIC_HOST` before
+initial setup. Change `FRONTEND_PORT` only if needed. The script generates
+database passwords and an email signing key; do not copy them into the env file.
+
+Email capture writes messages to a persistent Docker volume. `./scripts/gpu-deploy
+mail` prints captured messages, including sign-in and recovery links. Treat that
+output as sensitive. To enable Resend later, create the `resend_api_key` secret
+file, configure the sender and email mode, then follow the documented secret
+volume rotation procedure before restarting workers.
+
+The optional complexity worker stays idle unless `BIG_O_OLLAMA_URL` points to
+an Ollama service reachable from the stack. Configure its model and timeout in
+`.env.production` if needed. The default model is `qwen3.8:27b`. Pulling the
+model alone does not enable analysis. For host Ollama, set
+`BIG_O_OLLAMA_URL=http://host.docker.internal:11435`. The GPU host's Ollama
+server listens on `127.0.0.1:11434`; the `techniview-ollama-proxy` container
+forwards only Docker bridge traffic from `172.17.0.1:11435` to it. Both the API
+and complexity worker have a `host.docker.internal` mapping. `deploy` checks
+that this URL responds and that the configured model appears in `/api/tags`.
+Then run `warm-ollama` before testing to load the model and keep it resident for
+ten minutes:
 
 ```sh
-docker compose --env-file .env.production -f compose.production.yml \
-  exec backend python -m scripts.provision_instructor \
-  "Professor Name" professor@example.edu
+./scripts/gpu-deploy warm-ollama
 ```
 
-Keep `EMAIL_SIGNING_KEY` stable across restarts. Email delivery requires a sender
-verified with Resend. `RESEARCH_EXPORT_SECRET` is not needed for normal operation.
+The example sets a 300-second analysis timeout because this model previously
+timed out at 90 seconds while cold. A new graded submission queues a new
+estimate; older submissions do not get requeued just by warming the model.
 
-## Optional Big O estimates
+## Troubleshooting
 
-Complexity estimates are disabled unless `BIG_O_OLLAMA_URL` is set. Point it at
-an Ollama service reachable from the application and complexity-worker
-containers. Set `BIG_O_OLLAMA_MODEL` to a model pulled on that Ollama host. The
-default is `qwen3.8:27b`. `BIG_O_OLLAMA_TIMEOUT_SECONDS` sets the per-request
-timeout, and `BIG_O_ANALYSIS_MAX_ATTEMPTS` sets the retry limit. Keep Ollama and
-its model storage on the GPU host; the TechniView Compose stack does not start or
-manage Ollama. On a private network, restrict access to the service to TechniView
-and use TLS when traffic crosses a network boundary.
+- `init` or `deploy` reports secret mismatch: the source file differs from the
+  Docker-managed copy. Do not delete the volume blindly; confirm the existing
+  database's credentials, then update the secret volume deliberately.
+- Services fail health checks: inspect `./scripts/gpu-deploy logs` and
+  `./scripts/gpu-deploy status`. The host must support cgroup v2 and the
+  privileged runner configuration.
+- The local URL works but the public URL does not: ask the GPU host operator to
+  configure the HTTPS route and preserve `/techniview`.
+- Login or nested page refresh fails: verify the path prefix is preserved by
+  the proxy and `PUBLIC_HOST` matches the public hostname.
 
-The separate `complexity_worker` processes queued estimates. A model timeout or
-failure does not change grading. Students can read an estimate's queued,
-complete, or failed status from the submission complexity endpoint. The worker
-does not log submitted code or model responses.
-
-## Image releases, updates, and rollback
-
-Push a reviewed `v*` tag to run CI and publish the backend and frontend
-images to GitHub Container Registry. Each image is tagged with the source commit
-SHA. Set that same SHA as `IMAGE_TAG` in the application VM environment file.
-
-The go-judge runner image is built and published by the bake workflow
-(`Bake runner image`, a manual dispatch). Put the verified digest reported by
-the bake run into `go-judge/runner-image.ref` through a PR. After it merges,
-set that ref as
-`GO_JUDGE_IMAGE` in the runner VM environment file. Give each VM read-only
-access to the packages, then pull and start the runner first. Confirm `/version`
-on the runner private port works from the application VM, then pull and start
-the app. The hosts do not build images.
-
-Back up MySQL and the application secrets before each update. The API applies
-database migrations at startup, so run one backend replica during updates. If
-an app release fails, return to the previous image tag only when its code
-supports the current database revision. Alembic downgrade is not an automatic
-rollback strategy.
-
-## Backups and recovery
-
-Back up the MySQL application database hourly to encrypted campus storage outside
-the application VM. Keep signing and export secrets in a separate protected
-backup. A lost runner response leaves the affected case with an unknown outcome.
-
-The repo includes an hourly `restic` backup script and systemd timer. Install
-`restic` with `backup --stdin-from-command` support on the application VM, configure an encrypted campus repository in
-`/etc/techniview/backup.env`, set up its SSH key if using the SFTP backend, then
-install the service files from `deploy/systemd/`. Initialize the repository once
-with `restic init` using that environment file. Enable the timers:
-
-```sh
-sudo install -d -m 0700 /etc/techniview
-sudo install -m 0600 .env.backup.example /etc/techniview/backup.env
-sudo install -m 0644 deploy/systemd/*.service /etc/systemd/system/
-sudo install -m 0644 deploy/systemd/*.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now techniview-backup.timer
-sudo systemctl enable --now techniview-backup-prune.timer
-sudo systemctl start techniview-backup.service
-```
-
-Before enabling the service, edit `backup.env`, create the file named by
-`RESTIC_PASSWORD_FILE` with mode `0600`, and point
-`TECHNIVIEW_APP_ENV_FILE` at the app environment file. Keep the checkout at
-`/opt/techniview/current` or set `TECHNIVIEW_COMPOSE_FILE` to the Compose file
-path. Initialize the repository once with:
-
-```sh
-sudo bash -c 'set -a; . /etc/techniview/backup.env; set +a; restic init'
-```
-
-The dump reads the mounted MySQL password inside the container. Restic runs the
-dump command directly and saves no snapshot if it fails. Snapshots use the stable
-path `/techniview.sql` so retention groups all database backups together. The
-systemd services use a writable cache at `/var/cache/techniview-restic`.
-
-Run `python3 scripts/tests/test_backup_mysql.py` with Docker and restic installed
-to check backup, restore, authentication failure, and partial dump rejection
-against a disposable database.
-
-The service stores hourly snapshots for a day, daily snapshots for a month,
-weekly snapshots for three months, and monthly snapshots for a year. Confirm the
-first snapshot appears in the off-host repository and test a restore before the
-pilot. The timer does not encrypt environment or signing key files; back those up
-separately using campus-approved secret storage.
-
-Use [the database recovery guide](database-recovery.md) for consistent dumps and
-restore steps. Test a restore on an isolated VM before the pilot and on a regular
-schedule. Alert the project team if the latest off-host backup is more than 90
-minutes old.
-
-## Operations signals
-
-The backend exposes Prometheus text metrics at `/api/metrics`, including API
-request latency, submission status, queue depth, and queue age. Prometheus
-scrapes this endpoint over the private monitoring network. The direct execution path
-does not expose go-judge through container health, CPU, memory, and restart
-counts.
-
-Prometheus keeps at most 15 days or 5 GB of samples. Its data and Grafana's
-provisioned dashboard use separate Docker volumes. The dashboard shows API
-scrape health, HTTP p95 latency, queue depth and age, execution phases,
-completion rate, and runner failures and retries. Completion rate is a rolling
-five-minute average. There are no configured alerts.
-
-Set `GRAFANA_ADMIN_PASSWORD` in `.env.production` to a long, unique password
-before starting the monitoring services. Keep the file mode at `0600`. Grafana
-binds only to `127.0.0.1:3000`; Prometheus has no published host port. From an
-administrator workstation, open the dashboard through an SSH tunnel:
-
-```sh
-ssh -N -L 3000:127.0.0.1:3000 administrator@app-vm.example.edu
-```
-
-Then visit `http://localhost:3000` and sign in with the configured Grafana
-admin credentials. Confirm the services start and load their configuration:
-
-```sh
-docker compose --env-file .env.production -f compose.production.yml ps
-docker compose --env-file .env.production -f compose.production.yml logs --tail=100 prometheus grafana
-```
-
-HTTP request observations enter a bounded queue in each API worker and a
-background thread writes them to a temporary SQLite database in the API
-container. All Uvicorn workers contribute to the same counters. The dropped
-observation counter is stored in SQLite and aggregated across API workers. It
-reports queue saturation or storage errors. Replacing the API container resets
-HTTP counters. Queue and runner metrics come from MySQL.
-Metric labels use only route templates, methods, status codes, submission
-states, and execution phases. They do not include user, submission, case, or
-runner identifiers.
-
-Student and authorized course staff submission views include `submitted_at`,
-`started_at`, `completed_at`, `wait_seconds`, and `execution_seconds`. Wait time
-ends when a worker first sends a case to go-judge. Execution time ends when
-grading completes. A running submission reports elapsed time so far.
-
-The Compose projects use Docker's rotating `local` log driver and retain the
-latest three 10 MiB files per service. The API and app worker write JSON events
-to stdout. API request records include
-the request ID, route template, status, and duration. Worker records cover
-claim, sandbox execution failure, and completion. They intentionally omit source
-code, callback credentials, and student identifiers. Forward these logs to the
-campus log collector before a pilot if longer retention or centralized alerts
-are required.
-
-## Launch gates
-
-The runner image pins go-judge 1.13.3 and Python 3.14.8. Run the full real
-execution suite on the target VM before accepting student code. From the
-reviewed checkout on that VM, run `make integration` and
-`./scripts/verify-direct-runner.sh`. The suite checks host files and secrets,
-Docker socket access, service and separate-bridge peer access from sandboxed
-code, UID and capabilities, cgroup limits, and worker restart recovery. From the
-application VM, confirm `/version` responds. Confirm the campus firewall blocks
-port 5050 from other sources. The runner requires privileged mode for its
-private cgroup namespace.
-
-Before enrolling participants, confirm DNS and firewall rules, email delivery,
-research data handling, a successful backup restore, and a load test on the
-allocated VMs. The A100 comparison favored direct execution on the tested
-Ransom Note workload; its small bursts do not establish production p99.
+Database backup and restore remain a separate follow-up. Until then, treat the
+MySQL volume as persistent but not backed up. Before enrolling participants,
+set up encrypted off-host backups and verify a restore. See
+[database recovery](database-recovery.md) for the current manual procedures.

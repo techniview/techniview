@@ -43,7 +43,7 @@ curl http://localhost:8000/api/health | jq
 - pyproject.toml - backend dependencies and Ruff/pytest settings
 - uv.lock - reproducible Python dependency lockfile
 
-The [pilot participation form](docs/TECHNIVIEW_CONSENT_FORM.md) also has a
+The [pilot participation form](docs/TECHNIVIEW_CONSENT_FORM.docx) also has a
 [printable PDF](docs/TECHNIVIEW_CONSENT_FORM.pdf).
 
 ### Student pages
@@ -99,7 +99,7 @@ installed packages.
 |---|---:|---|
 | [FastAPI](https://github.com/fastapi/fastapi), [Alembic](https://github.com/sqlalchemy/alembic), [PyMySQL](https://github.com/PyMySQL/PyMySQL), [SQLAlchemy](https://github.com/sqlalchemy/sqlalchemy) | 0.141.1; 1.16.5; 1.2.0; 2.0.52 | MIT |
 | [HTTPX](https://github.com/encode/httpx), [Uvicorn](https://github.com/encode/uvicorn) | 0.28.1; 0.52.4 | BSD-3-Clause |
-| [React](https://github.com/facebook/react), [React DOM](https://github.com/facebook/react), [React Router](https://github.com/remix-run/react-router), [Monaco React](https://github.com/suren-atoyan/monaco-react) | 18.3.1; 18.3.1; 7.18.4; 4.7.0 | MIT |
+| [React](https://github.com/facebook/react), [React DOM](https://github.com/facebook/react), [React Router](https://github.com/remix-run/react-router), [Monaco React](https://github.com/suren-atoyan/monaco-react) | 18.3.1; 18.3.1; 7.18.7; 4.7.0 | MIT |
 | [ESLint JS](https://github.com/eslint/eslint), [ESLint](https://github.com/eslint/eslint), [ESLint Config Prettier](https://github.com/prettier/eslint-config-prettier) | 10.0.1; 10.10.0; 10.1.8 | MIT |
 | [React Hooks ESLint](https://github.com/facebook/react), [React Refresh ESLint](https://github.com/ArnaudBarre/eslint-plugin-react-refresh) | 7.1.1; 0.5.6 | MIT |
 | [Testing Library React](https://github.com/testing-library/react-testing-library), [React types](https://github.com/DefinitelyTyped/DefinitelyTyped), [React DOM types](https://github.com/DefinitelyTyped/DefinitelyTyped) | 16.3.3; 18.3.31; 18.3.7 | MIT |
@@ -211,9 +211,10 @@ real Python cases through go-judge. The stack has no host ports or persistent
 database storage, does not read `.env`, and removes its containers on exit.
 
 For a hosted installation, use [the campus deployment guide](docs/deployment.md).
-Production uses separate application and runner VMs. The application Compose
-stack serves HTTPS and keeps MySQL off host ports. go-judge binds only to the
-runner VM's private interface.
+The GPU pilot uses `./scripts/gpu-deploy init` for first setup and
+`./scripts/gpu-deploy deploy` for later updates. It serves the app at
+`/techniview` behind the host's HTTPS proxy. Legacy separate-host Compose
+templates remain available, but are not the supported GPU pilot workflow.
 
 Add a new endpoint by creating a file in backend/app/routers and including it in backend/main.py:
 
@@ -295,7 +296,8 @@ recommendations appear on My Classes and at the top of the TechniView Trail.
 The [go-judge image](go-judge/Dockerfile) pins go-judge 1.13.3 and Python 3.14.8.
 The application owns the submission queue, attempt records, grading, and recovery.
 The runner VM owns sandbox execution only. The default is 16 go-judge execution
-slots and four application worker processes per application worker container.
+slots under a 24-CPU quota. Four application worker containers with four
+processes each provide 16 application worker processes.
 `GO_JUDGE_PARALLELISM` and `DIRECT_WORKER_PROCESSES` set those limits. CPU quota is
 a ceiling, not an exclusive core reservation.
 

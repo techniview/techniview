@@ -1,6 +1,6 @@
 # Assignment #7 constraints essay: TechniView
 
-**Team:** Derek Corniello, Jason Bellerjeau, Ryan Sippy  
+**Team:** Derek Corniello, Jason Bellerjeau, Ryan Sippy<br>
 **Faculty advisor:** Professor William Hawkins III
 
 This revision describes the current course-linked coding practice platform and
