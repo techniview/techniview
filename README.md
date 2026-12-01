@@ -99,7 +99,7 @@ installed packages.
 |---|---:|---|
 | [FastAPI](https://github.com/fastapi/fastapi), [Alembic](https://github.com/sqlalchemy/alembic), [PyMySQL](https://github.com/PyMySQL/PyMySQL), [SQLAlchemy](https://github.com/sqlalchemy/sqlalchemy) | 0.141.1; 1.16.5; 1.2.0; 2.0.52 | MIT |
 | [HTTPX](https://github.com/encode/httpx), [Uvicorn](https://github.com/encode/uvicorn) | 0.28.1; 0.52.4 | BSD-3-Clause |
-| [React](https://github.com/facebook/react), [React DOM](https://github.com/facebook/react), [React Router](https://github.com/remix-run/react-router), [Monaco React](https://github.com/suren-atoyan/monaco-react) | 18.3.1; 18.3.1; 7.18.4; 4.7.0 | MIT |
+| [React](https://github.com/facebook/react), [React DOM](https://github.com/facebook/react), [React Router](https://github.com/remix-run/react-router), [Monaco React](https://github.com/suren-atoyan/monaco-react) | 18.3.1; 18.3.1; 7.18.7; 4.7.0 | MIT |
 | [ESLint JS](https://github.com/eslint/eslint), [ESLint](https://github.com/eslint/eslint), [ESLint Config Prettier](https://github.com/prettier/eslint-config-prettier) | 10.0.1; 10.10.0; 10.1.8 | MIT |
 | [React Hooks ESLint](https://github.com/facebook/react), [React Refresh ESLint](https://github.com/ArnaudBarre/eslint-plugin-react-refresh) | 7.1.1; 0.5.6 | MIT |
 | [Testing Library React](https://github.com/testing-library/react-testing-library), [React types](https://github.com/DefinitelyTyped/DefinitelyTyped), [React DOM types](https://github.com/DefinitelyTyped/DefinitelyTyped) | 16.3.3; 18.3.31; 18.3.7 | MIT |

@@ -53,7 +53,7 @@ The project code is [MIT licensed](../LICENSE). Versions below come from `pyproj
 |---|---:|---|---|---|
 | FastAPI; Alembic; PyMySQL; SQLAlchemy | 0.141.1; 1.16.5; 1.2.0; 2.0.52 | MIT | Permissive | Preserve notices |
 | HTTPX; Uvicorn | 0.28.1; 0.52.4 | BSD-3-Clause | Permissive | Preserve notice and disclaimer |
-| React; React DOM; React Router; Monaco React | 18.3.1; 18.3.1; 7.18.4; 4.7.0 | MIT | Permissive | Preserve notices |
+| React; React DOM; React Router; Monaco React | 18.3.1; 18.3.1; 7.18.7; 4.7.0 | MIT | Permissive | Preserve notices |
 | ESLint, plugins/configs, Testing Library, React type packages, Vite plugin, jsdom, Prettier, Vitest, globals, typescript-eslint | Locked versions in `frontend/package-lock.json` | MIT | Permissive, development | Preserve notices; individual versions listed in README attribution |
 | TypeScript | 6.0.3 | Apache-2.0 | Permissive, development | Preserve license and notices; mark changes if redistributed |
 | Python development tools: pip-audit; pre-commit; pytest; pytest-cov; Ruff | 2.10.1; 4.6.2; 9.1.1; 7.1.0; 0.13.3 | Apache-2.0; MIT; MIT; MIT; MIT | Permissive, development | Preserve applicable notices |
