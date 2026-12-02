@@ -4,6 +4,177 @@
 
 LeetCode-style practice problems with class tracking attached. Built so interview prep connects back to coursework instead of living in a separate tab.
 
+# TechniView — Final Design Report
+
+**Team:** Ryan Sippy, Jason Bellerjeau, and Derek Corniello  
+**Faculty advisor:** Professor William Hawkins III
+
+## Table of contents
+
+1. [Team names including the advisor, and a project abstract](#1-team-names-including-the-advisor-and-a-project-abstract)
+2. [Project Description](#2-project-description)
+3. [User Stories and Design Diagrams](#3-user-stories-and-design-diagrams)
+4. [Project Tasks and Timeline](#4-project-tasks-and-timeline)
+5. [ABET Concerns Essay](#5-abet-concerns-essay)
+6. [PPT Slideshow](#6-ppt-slideshow)
+7. [Self-Assessment Essays](#7-self-assessment-essays)
+8. [Professional Biographies](#8-professional-biographies)
+9. [Budget](#9-budget)
+10. [Appendix](#10-appendix)
+
+## 1. Team names including the advisor, and a project abstract
+
+**Team:** Ryan Sippy, Jason Bellerjeau, Derek Corniello  
+**Advisor:** Professor William Hawkins III
+
+**Abstract:** TechniView connects Python coding practice to college coursework. Students solve problems in a browser, receive sandboxed test results, and track progress. Professors curate problems, create assignments, and review class analytics. The team built a React and FastAPI application backed by MySQL and a separate code runner.
+
+## 2. Project Description
+
+TechniView is a course-linked coding practice platform for students and instructors. It brings programming exercises, assignment workflows, progress tracking, and course analytics into one web application. Students can browse a curated Python problem catalog, submit solutions for asynchronous evaluation, and review their results. Professors can manage courses, curate problems and question sets, publish assignments, and review student progress.
+
+The application uses a React and TypeScript frontend, a FastAPI backend, and MySQL for application data. Submitted code runs through go-judge on a separate runner host. The runner boundary, operational assumptions, and known deployment risks are documented in the [deployment guide](docs/deployment.md) and [runner decision record](docs/runner-decision.md). The project does not claim that the pending accessibility, target-host capacity, privacy, or research gates have passed; see the [requirements](docs/design/requirements_document.md) and [test plan](docs/Test_Plan.md).
+
+## 3. User Stories and Design Diagrams
+
+### User stories
+
+The project addresses these five user stories:
+
+- **US-01 (student):** Access and run practice coding problems in a web environment without setting up a local development environment.
+- **US-02 (student):** Track progress and performance to identify areas for improvement and monitor growth.
+- **US-03 (professor):** Assign and manage coding problems to provide relevant practice and assess course understanding.
+- **US-04 (problem management):** Create and curate coding problems to maintain a useful, high-quality catalog.
+- **US-05 (university administrator):** Protect student information and submissions through privacy and security controls.
+
+The primary stakeholders are students and professors; secondary and hidden stakeholders include the problem management and IT support teams, students with disabilities, regulators, and university administrators. The full [user stories and use cases](docs/design/User_Stories.md) and formal [requirements document](docs/design/requirements_document.md) provide detail.
+
+### Design set and conventions
+
+| Artifact | Purpose and conventions |
+| --- | --- |
+| [D0: High-level design](docs/design/D0_High_Level_Design.md) ([diagram PDF](docs/design/Consolidated_Design_Diagrams.pdf)) | Shows actors and the system boundary at a high level. Stick figures are users, cylinders are logical data stores, squares are interfaces, and lined rectangles are servers. The two database groups are logical groups now stored in one MySQL database. |
+| [D1: Detailed design](docs/design/D1_Detailed_Design.md) ([data model PNG](docs/design/images/D1_Data_Model.png), [editable SVG](docs/design/images/D1_Data_Model.svg)) | Specifies core relational data and grading/progress algorithms. Boxes are tables; solid and dashed boxes distinguish user-data and question-data groups; labeled lines show foreign keys; PK, FK, UQ, and IX identify keys and indexes; crow's-foot notation shows cardinality. |
+| [D2: Detailed design](docs/design/D2_Detailed_Design.md) | Describes current application components, interfaces, and grading error paths, and records gaps and open decisions. Rounded boxes represent browser/application components, rectangles represent services, cylinders represent persistent stores, and arrows show request/data flow or failures. Data-model notation follows D1. |
+
+D0 through D2 are design snapshots. Where an older drawing shows an earlier runner architecture, the current boundary is the backend-to-go-judge runner described in the [technical specification](docs/design/technical_specification.md) and [deployment guide](docs/deployment.md).
+
+#### D0 diagrams
+
+![D0 system block diagram](docs/design/images/D0_Figure_1.png)
+
+![D0 student interaction and execution flow](docs/design/images/D0_Figure_2.png)
+
+![D0 backend and data-store flow](docs/design/images/D0_Figure_3.png)
+
+#### D1 diagram
+
+![D1 relational data model](docs/design/images/D1_Data_Model.png)
+
+#### D2 diagram
+
+![D2 grading and error paths](docs/design/images/D2_Grading_Error_Paths.png)
+
+### Component purposes
+
+| Component | Purpose |
+| --- | --- |
+| Browser clients / Web UI | Provides student and professor workflows, sends authenticated requests, and displays permitted results. |
+| Authentication and course membership | Manages accounts and sessions, course rosters, roles, and membership withdrawal. |
+| Problem catalog, authoring, and curriculum | Stores and presents practice problems; lets professors edit drafts and publish validated problems and question sets. |
+| Assignment management | Creates assignments from published question sets, snapshots recipients, and enforces availability dates. |
+| Submission grading and progress | Accepts code, tracks asynchronous case execution, finalizes scores, and updates progress records. |
+| Analytics | Summarizes student progress and course outcomes subject to role and membership checks. |
+| FastAPI runtime | Exposes the JSON API, validates requests, applies authorization, and coordinates persistence and execution. |
+| MySQL persistence | Stores accounts, course data, problem content, assignments, submissions, and progress in relational tables. |
+| go-judge runner | Executes untrusted Python jobs under per-job resource limits on a separate runner host. |
+| Health and operations checks | Reports service/dependency health and supports deployment monitoring and recovery. |
+
+### Traceability matrix
+
+Each formal requirement maps to a design element and one or more test cases. Conversely, every numbered test case in the test plan is assigned below to at least one requirement or inherited constraint. Case status is maintained in the [test plan](docs/Test_Plan.md); cases marked “Not Run” there are plans, not completed evidence.
+
+| Requirement ID | Design element(s) | Test case(s) |
+| --- | --- | --- |
+| REQ-01 | D0 Web UI and Backend; D1 Submission and SubmissionCaseResult; D2 submission API, worker, and runner | TC-01.1, TC-01.2, TC-01.3 |
+| REQ-02 | D1 Submission and StudentAssignmentProgress; D2 grading finalization and progress service | TC-02.1, TC-02.2, TC-02.3, TC-02.4 |
+| REQ-03 | D0 Web UI, Backend, and Question DB; D1 Problem and ProblemTestCase; D2 authoring and question-set components | TC-03.1, TC-03.2, TC-03.3 |
+| REQ-04 | D0 Backend and logical data stores; D1 Assignment and AssignmentItem; D2 assignment management and recipients | TC-04.1, TC-04.2, TC-04.3 |
+| REQ-05 | D0 Web UI and Backend; D1 User, CourseMembership, ProblemTestCase; D2 sessions, role checks, response projections, and analytics | TC-05.1, TC-05.2, TC-05.3 |
+| REQ-06 | D1 CourseMembership and progress relations; D2 course and membership service | TC-06 |
+| NFR-01 | D0 Backend and Code Runner; D2 submission queue, workers, runner, and deployment topology | TC-07.1, TC-07.2, TC-07.3 |
+| NFR-02 | D0 Code Runner; D2 runner service, per-job limits, and separate host boundary | TC-08.1, TC-08.2, TC-08.3 |
+| NFR-03 | D0 Web UI; D2 browser clients and core student/professor workflows | TC-09 |
+| NFR-04 | D2 health endpoints and operations monitoring | TC-10.1, TC-10.2, TC-10.3 |
+| CON-01 | D0 system deployment; D2 application/runner deployment and hosting assumptions | TC-11 |
+| CON-02 | D0 Web UI and Backend; D2 HTTPS/session controls, role checks, network boundaries, and storage | TC-11 |
+| CON-03 | D2 study process outside the application and consent gate | TC-12 |
+| CON-04 | D1 CourseMembership; D2 voluntary study process and course workflow | TC-13 |
+
+**Test-case coverage check:** TC-01.1–TC-01.3 map to REQ-01; TC-02.1–TC-02.4 to REQ-02; TC-03.1–TC-03.3 to REQ-03; TC-04.1–TC-04.3 to REQ-04; TC-05.1–TC-05.3 to REQ-05; TC-06 to REQ-06; TC-07.1–TC-07.3 to NFR-01; TC-08.1–TC-08.3 to NFR-02; TC-09 to NFR-03; TC-10.1–TC-10.3 to NFR-04; TC-11 to CON-01 and CON-02; TC-12 to CON-03; TC-13 to CON-04. This accounts for all cases in the [test plan](docs/Test_Plan.md).
+
+The linked [requirements document](docs/design/requirements_document.md), [technical specification](docs/design/technical_specification.md), and [test plan](docs/Test_Plan.md) provide the full statements, interfaces, procedures, environments, acceptance criteria, and open gates.
+
+## 4. Project Tasks and Timeline
+
+The [project task list](docs/design/Tasklist.md) assigns the original design and implementation work across frontend, data/analytics, and backend/runner responsibilities. The [test plan milestones](docs/Test_Plan.md#7-test-milestones-and-activities) organize the remaining work around database/authentication, D1/D2 review, grading and sandbox checks, authoring and assignment workflows, target-host readiness, pilot validation, analytics, and final demonstration. The [repository commit history](https://github.com/techniview/techniview/commits/main/) provides a dated record of repository changes; it is not a time sheet.
+
+## 5. ABET Concerns Essay
+
+TechniView handles student accounts, course membership, submissions, and performance data. These records can affect privacy and educational relationships, so access is restricted by session, role, and course membership, and student-facing problem responses omit hidden tests and canonical solutions. Deployment is intended to use HTTPS and restricted network boundaries. The repository documents security controls and open questions, but does not establish a formal FERPA determination, retention schedule, or institutional approval. Those decisions require review by the institution before real student data is used.
+
+The code runner executes untrusted programs. The design separates it from the application and applies CPU and memory limits, but the runner container requires privileged access for cgroup v2. This creates a material host-level risk and makes isolation testing on the target runner an acceptance gate. Cost and access to campus computing also shape the design: the requirements set a $0 UC resource assumption and a $200-per-semester AWS ceiling, both of which require validation against actual allocations and spend.
+
+Research participation must be voluntary and independent of course grades. Before recruiting participants, the team must obtain the applicable UC IRB determination and use the approved consent process. Accessibility is also a professional responsibility: WCAG 2.1 AA is specified, but the audit remains to be completed. These limits are represented as explicit requirements and test cases rather than claims that compliance or approval has already been achieved. See [requirements and constraints](docs/design/requirements_document.md), [test gates](docs/Test_Plan.md), and [pilot participation form](docs/TECHNIVIEW_CONSENT_FORM.md) ([PDF](docs/TECHNIVIEW_CONSENT_FORM.pdf)).
+
+## 6. PPT Slideshow
+
+- [Final presentation (PowerPoint)](presentation/TechniView_Presentation.pptx)
+- [Final presentation (PDF)](presentation/TechniView_Presentation.pdf)
+- [Presentation run sheet and rehearsal record](presentation/Run_Sheet.md) ([PDF](presentation/Run_Sheet.pdf))
+- [Advisor feedback and response](presentation/Advisor_Feedback.md) ([PDF](presentation/Advisor_Feedback.pdf))
+
+## 7. Self-Assessment Essays
+
+[INSERT WHEN FININSHED]
+
+## 8. Professional Biographies
+
+- **Ryan Sippy** works on the React and TypeScript user experience, student and professor workflows, and browser accessibility. The [task list](docs/design/Tasklist.md) records frontend tasks assigned to Ryan. Here is his [Bio](docs/Biographies/RyanSippyProfessionalBiography.md)
+- **Jason Bellerjeau** works on relational data, course and assignment workflows, problem catalog management, and analytics. The [task list](docs/design/Tasklist.md) records data and analytics tasks assigned to Jason. Here is his [Bio](docs/Biographies/JasonBellerjeauProfessionalBiography.md)
+- **Derek Corniello** works on the FastAPI backend, asynchronous grading, runner isolation, and system validation. The [task list](docs/design/Tasklist.md) and [test plan](docs/Test_Plan.md) record backend, runner, and QA responsibilities. Here is his [Bio](docs/Biographies/DerekCornielloProfessionalBiography.md)
+
+
+## 9. Budget
+
+There have been no expenses so far in the project.  We are using UC hosting resources. The planned verification is [TC-11](docs/Test_Plan.md#4-test-cases).
+
+## 10. Appendix
+
+### References and repository links
+
+- [Source repository](https://github.com/techniview/techniview)
+- [Requirements document](docs/design/requirements_document.md)
+- [Technical specification](docs/design/technical_specification.md)
+- [Test and validation plan](docs/Test_Plan.md) ([submission PDF](docs/Test_Plan.pdf))
+- [D0 high-level design](docs/design/D0_High_Level_Design.md), [D1 detailed design](docs/design/D1_Detailed_Design.md), and [D2 detailed design](docs/design/D2_Detailed_Design.md)
+- [Consolidated design diagrams](docs/design/Consolidated_Design_Diagrams.pdf)
+- [Course and account setup](docs/course-accounts.md), [backend reporting](docs/backend-reporting.md), [database recovery](docs/database-recovery.md), and [deployment guide](docs/deployment.md)
+- [Runner decision and evidence](docs/runner-decision.md) and [testing workflow](docs/testing.md)
+- [APPS catalog license](https://github.com/hendrycks/apps/blob/main/LICENSE) and [APPS+ catalog license](https://github.com/Ablustrund/APPS_Plus/blob/main/LICENSE)
+
+### Meeting notes
+
+- [Advisor review recorded in the technical specification](docs/design/technical_specification.md#record-of-advisor-review)
+- [November 16, 2026 advisor feedback](presentation/Advisor_Feedback.md)
+- [November 16, 2026 presentation rehearsal](presentation/Run_Sheet.md#rehearsal-log)
+- [Design peer review notes](docs/design/Peer_Review_Notes.md)
+
+### Evidence of effort
+
+[INSERT WHEN FINISHED]
+
+
 ## Quick start
 
 ```
