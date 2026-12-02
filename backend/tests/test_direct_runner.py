@@ -47,6 +47,48 @@ async def test_direct_persists_results_without_callbacks(
     assert not process_next_submission(db_session, "second")
 
 
+async def test_practice_execution_without_expectation_returns_output(
+    student_client, db_session, monkeypatch
+):
+    problem = next(
+        item
+        for item in (await student_client.get("/api/problems")).json()["items"]
+        if item["title"] == "Sum a List"
+    )
+    created = await student_client.post(
+        f"/api/problems/{problem['id']}/run",
+        headers={"Idempotency-Key": uuid4().hex},
+        json={
+            "source_code": "def sum_list(values): return sum(values)",
+            "cases": [{"input": "[[4, 5]]"}],
+        },
+    )
+    assert created.status_code == 202
+
+    def execute(execution):
+        return go_judge.grade(
+            execution,
+            {
+                "status": "Accepted",
+                "time": 10_000_000,
+                "runTime": 10_000_000,
+                "memory": 128 * 1024,
+                "files": {"stdout": "9\n", "stderr": ""},
+            },
+            1024 * 1024,
+        )
+
+    monkeypatch.setattr(go_judge, "execute", execute)
+    assert process_next_submission(db_session, "first")
+    result = (
+        await student_client.get(f"/api/submissions/{created.json()['id']}")
+    ).json()
+    assert result["status"] == "passed"
+    assert result["score"] == 1
+    assert result["public_results"][0]["expected_output"] is None
+    assert result["public_results"][0]["stdout"] == "9\n"
+
+
 async def test_direct_crash_never_reexecutes_started_case(
     student_client, db_session, monkeypatch
 ):

@@ -51,13 +51,7 @@ class AttemptStats:
     failures: int = 0
     weighted_attempts: float = 0.0
     weighted_passes: float = 0.0
-    last_attempt_at: datetime | None = None
     last_failure_at: datetime | None = None
-
-    @property
-    def pass_rate(self) -> float:
-        # Beta(1, 1) smoothing is applied after 30-day half-life weighting.
-        return (self.weighted_passes + 1) / (self.weighted_attempts + 2)
 
 
 @dataclass(frozen=True)
@@ -75,7 +69,6 @@ def _aggregate_attempts(rows, now: datetime) -> dict[int, AttemptStats]:
             "failures": 0,
             "weighted_attempts": 0.0,
             "weighted_passes": 0.0,
-            "last_attempt_at": None,
             "last_failure_at": None,
         }
     )
@@ -94,9 +87,6 @@ def _aggregate_attempts(rows, now: datetime) -> dict[int, AttemptStats]:
             last_failure = values["last_failure_at"]
             if last_failure is None or completed_at > last_failure:
                 values["last_failure_at"] = completed_at
-        last_attempt = values["last_attempt_at"]
-        if last_attempt is None or completed_at > last_attempt:
-            values["last_attempt_at"] = completed_at
     return {problem_id: AttemptStats(**values) for problem_id, values in totals.items()}
 
 
@@ -140,12 +130,16 @@ def _select_ranked(
     selected: list[dict] = []
     selected_pools: set[str] = set()
     selected_problem_ids: set[int] = set()
+    ranked_candidates = {
+        slug: sorted(items, key=_candidate_sort_key)
+        for slug, items in candidates_by_pool.items()
+    }
 
     def next_candidate(slug: str) -> Candidate | None:
         return next(
             (
                 item
-                for item in sorted(candidates_by_pool[slug], key=_candidate_sort_key)
+                for item in ranked_candidates[slug]
                 if item.problem.id not in selected_problem_ids
             ),
             None,

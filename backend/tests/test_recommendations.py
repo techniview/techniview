@@ -354,7 +354,9 @@ def test_recency_weighting_can_change_recovery_ranking():
     assert (stats[3].passes + 1) / (stats[3].attempts + 2) < (
         (stats[2].passes + 1) / (stats[2].attempts + 2)
     )
-    assert stats[2].pass_rate < stats[3].pass_rate
+    assert (stats[2].weighted_passes + 1) / (stats[2].weighted_attempts + 2) < (
+        (stats[3].weighted_passes + 1) / (stats[3].weighted_attempts + 2)
+    )
     result = _select_ranked(
         pools,
         candidates,

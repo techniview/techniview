@@ -531,7 +531,7 @@ class SubmissionCaseResult(Base):
     case_order: Mapped[int] = mapped_column(Integer)
     visibility: Mapped[TestVisibility] = mapped_column(db_enum(TestVisibility))
     input: Mapped[str] = mapped_column(Text().with_variant(mysql.MEDIUMTEXT(), "mysql"))
-    expected_output: Mapped[str] = mapped_column(
+    expected_output: Mapped[str | None] = mapped_column(
         Text().with_variant(mysql.MEDIUMTEXT(), "mysql")
     )
     execution_source: Mapped[str] = mapped_column(
@@ -540,7 +540,7 @@ class SubmissionCaseResult(Base):
     execution_stdin: Mapped[str | None] = mapped_column(
         Text().with_variant(mysql.MEDIUMTEXT(), "mysql")
     )
-    execution_expected_output: Mapped[str] = mapped_column(
+    execution_expected_output: Mapped[str | None] = mapped_column(
         Text().with_variant(mysql.MEDIUMTEXT(), "mysql")
     )
     cpu_time_limit_seconds: Mapped[Decimal] = mapped_column(Numeric(6, 3))

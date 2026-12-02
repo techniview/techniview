@@ -17,7 +17,7 @@ class OutcomeUnknown(Exception):
 class Execution:
     source: str
     stdin: str | None
-    expected: str
+    expected: str | None
     cpu_seconds: float
     memory_kb: int
 
@@ -93,7 +93,11 @@ def grade(case: Execution, report: dict, output_limit: int) -> dict:
     if status == "Signalled":
         code = {11: 7, 25: 8, 8: 9, 6: 10}.get(report["exitStatus"], 12)
     if status == "Accepted":
-        code = 3 if normalize(stdout) == normalize(case.expected) else 4
+        code = (
+            3
+            if case.expected is None or normalize(stdout) == normalize(case.expected)
+            else 4
+        )
         if report["time"] > case.cpu_seconds * 1_000_000_000:
             code = 5
         if len(stdout.encode()) > output_limit or len(stderr.encode()) > output_limit:

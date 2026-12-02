@@ -148,6 +148,11 @@ def _case_friendly_message(result: SubmissionCaseResult) -> str:
         return messages[phase]
     if result.judge0_status_id is None:
         return "Execution complete."
+    if (
+        result.expected_output is None
+        and result.judge0_status_id == ExecutionStatus.ACCEPTED
+    ):
+        return "Completed. No expected output was provided."
     return get_status_message(result.judge0_status_id)
 
 
@@ -346,7 +351,7 @@ def _submission_response(submission: Submission) -> dict:
             "phase": _case_execution_phase(result),
             "friendly_message": _case_friendly_message(result),
         }
-        for result in submission.case_results
+        for result in sorted(submission.case_results, key=lambda item: item.case_order)
         if result.visibility == TestVisibility.PUBLIC
     ]
     passed_count = sum(
@@ -367,6 +372,9 @@ def _submission_response(submission: Submission) -> dict:
         "is_late": submission.is_late,
         "late_approved": submission.late_approved_at is not None,
         "passed_count": passed_count,
+        "completed_count": sum(
+            _is_terminal(result.judge0_status_id) for result in submission.case_results
+        ),
         "test_count": len(submission.case_results),
         "public_results": public_results,
         "problem_id": submission.problem_id,
