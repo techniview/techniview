@@ -1,7 +1,10 @@
 # Testing and CI
 
 Install uv, Node.js 22, Docker, and Git, then run `make install`. The tracked
-pre-commit hook runs local checks without rewriting files.
+pre-commit hook runs checks for backend or frontend files that are staged. It
+does not run the whole suite for a documentation-only commit. Use `make check`
+to run all local checks, and `make verify` for checks, a frontend build, and
+the integration suite.
 
 - `make check` runs Ruff, backend pytest, TypeScript, ESLint, Prettier, and Vitest.
 - `make build` builds the frontend.
@@ -39,8 +42,12 @@ pre-commit hook runs local checks without rewriting files.
 - `scripts/verify-direct-runner.sh` kills an application worker during execution
   and verifies that recovery records an unknown outcome without a second run.
 
-`make verify` runs checks, frontend build, and integration. Backend and production
-image builds run in CI. Every pull request must pass the final `CI` gate.
+`make verify` runs checks, frontend build, and integration. CI classifies changed
+paths and runs the matching backend, frontend, deployment, and workflow checks.
+The MySQL/go-judge integration suite and each production image build run for
+relevant pull requests and on `main`; feature branch pushes skip those expensive
+jobs while keeping the `CI` aggregate status. A manual run and version tag run
+all checks and image builds. Every pull request must pass the final `CI` gate.
 
 The integration stack uses privileged cgroup access for go-judge. Keep it on a
 disposable database; the test asserts its database name before running a load

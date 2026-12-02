@@ -1,5 +1,10 @@
 # TechniView test and validation plan
 
+The two-VM staging topology below is a planned validation target. The supported
+GPU pilot currently uses the single-host stack in the [deployment guide](deployment.md).
+Checks marked `Not Run` remain open; the local integration suite does not
+validate the pilot host or the planned two-VM target.
+
 **QA lead:** Derek Corniello. **Case owners:** Derek (submissions, scoring, runner and capacity); Ryan Sippy (authoring and UI); Jason Bellerjeau (assignments, access and data); full team (pilot and institutional gates). **Execution window:** CS 5002, spring 2027. **Basis:** [Week 9 requirements](design/requirements_document.md), [technical specification](design/technical_specification.md), [current testing guide](testing.md), and [campus deployment guide](deployment.md). This plan describes acceptance checks; a `Not Run` case has no claimed result.
 
 ## 1. Scope of testing
@@ -16,7 +21,7 @@
 | NFR-04 | API, MySQL, monitoring: availability over the pilot observation window. |
 | REQ-06, NFR-03, CON-01 to CON-04 | Regression, accessibility, cost/privacy and research gates. These are included as supporting checks; the three-cases-per-major rule applies to the eight Must requirements above. |
 
-The Could items in the requirements document, additional languages and intelligent hints, are deferred because this release specifies Python execution and no hint service. Automated assignment deadline or grade notifications, collaborative coding, and video proctoring are Won't items and have no implementation contract this cycle. We will not retest Qualtrics itself, campus identity infrastructure, or the browser vendor's TLS implementation; we test TechniView's integration and visible behavior. Known limits are the privileged go-judge container on a separate VM, no target-VM capacity baseline yet, and institutional privacy/research determinations still pending. These are explicit launch gates below.
+The Could items in the requirements document, additional languages and intelligent hints, are deferred because this release specifies Python execution and no hint service. Automated assignment deadline or grade notifications, collaborative coding, and video proctoring are Won't items and have no implementation contract this cycle. We will not retest Qualtrics itself, campus identity infrastructure, or the browser vendor's TLS implementation; we test TechniView's integration and visible behavior. Known limits are the privileged go-judge container, no target-host capacity baseline yet, and institutional privacy/research determinations still pending. These are explicit launch gates below.
 
 ## 2. Verification and validation strategy
 

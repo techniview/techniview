@@ -1,5 +1,9 @@
 # TechniView Requirements Document
 
+This dated requirements document records the proposed dedicated runner VM.
+The supported GPU pilot currently uses a single-host Compose stack; see the
+[deployment guide](../deployment.md) for its actual topology and security limits.
+
 **Goal:** Create a web-based learning platform for technical computer science questions.  
 **Team:** Ryan Sippy, Jason Bellerjeau, Derek Corniello.
 

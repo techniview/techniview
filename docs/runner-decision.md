@@ -1,6 +1,6 @@
 # Runner decision and evidence
 
-Production uses standalone go-judge 1.13.3 with Python 3.14.8. The application
+The supported GPU pilot uses standalone go-judge 1.13.3 with Python 3.14.8. The application
 owns durable submission and case attempts in MySQL, grades the returned output,
 and marks interrupted attempts as unknown. go-judge owns sandbox execution only.
 The runner image pins the Debian base by digest and installs build and runtime
@@ -51,10 +51,9 @@ the pinned Dockerfile, pushes it to GitHub Container Registry as
 pulls and verifies the published image, then reports its digest for a reviewed
 PR updating `go-judge/runner-image.ref`. CI requires that image and fails if
 it cannot pull it. Local `make integration` and `make up` fall back to a source
-build when the pull fails. The runner VM consumes the same digest
-ref through `GO_JUDGE_IMAGE`. PRs that change the image recipe or the CI
-build scripts still build and verify all production images from source in the
-`Production image builds` check.
+build when the pull fails. The GPU pilot consumes the same digest
+ref through `GO_JUDGE_IMAGE`. PRs that change the runner image recipe build
+and verify that image from source in the `go-judge production image` check.
 
 Because snapshot.debian.org throttles heavy fetches, the image build retries
 `apt-get update` and `apt-get install` against the pinned snapshot with
@@ -68,18 +67,15 @@ library and Python binds, `/dev/null`, `/dev/urandom`, temporary filesystems for
 filesystem and a tmpfs at `/tmp`; go-judge needs that tmpfs to create its
 transient mount tree. The service also sets `no-new-privileges:true`.
 
-The production Compose project contains only go-judge, on its own default Docker
-bridge. It does not attach the runner to an app Compose network. The API port
-binds to `RUNNER_PRIVATE_BIND_IP`; the application VM must reach it through that
-private address. Docker uses its default private PID namespace because Compose
-does not accept `private` as a `pid` value. The runner API is unauthenticated,
-so the campus firewall must allow port 5050 only from the application VM. The
-service network still has outbound access. An `internal: true` network and a
-bridge with IP masquerading disabled both prevented the host-published API from
-answering in the local Docker trial, so neither is configured. The integration
-stack uses the normal default bridge and a second bridge for the network peer.
-The runner parent reached services on both bridges; sandboxed code could not
-reach the numeric peer addresses on either one.
+The supported GPU pilot runs go-judge in the same Compose project as the
+application and MySQL. Its unauthenticated API is available only on an internal
+Docker network shared with the API and application workers; port 5050 is not
+published on the host. Docker uses its default private PID namespace. The
+runner container is privileged and shares the application host, so limit Docker
+access to trusted operators and keep the pilot behind the campus VPN. The
+integration stack uses the normal default bridge and a second bridge for the
+network peer. The runner parent reached services on both bridges; sandboxed
+code could not reach the numeric peer addresses on either one.
 
 ## Privileged mode and limits of this check
 
@@ -97,10 +93,11 @@ not validated with the required cgroup access. The embedded go-judge seccomp
 filter for student jobs is enabled and was confirmed separately.
 
 The integration checks ran on the available local Docker host, whose runner log
-reported Linux kernel 7.2 and cgroup v2. The target runner VM was not available in
-this task. Before accepting submissions there, run the full integration suite on
-that VM and confirm the API remains reachable only from the application VM, the
-CPU and memory cases still fail at their limits, and runner restart recovery
-passes. The target VM must use a patched Linux kernel with cgroup v2 and remain
-dedicated to untrusted code. These local results do not establish the target
-VM's Docker configuration or firewall rules.
+reported Linux kernel 7.2 and cgroup v2. The GPU pilot host has not been
+validated by these local checks. Before accepting submissions there, run the
+full integration suite on that host and confirm the runner API has no published
+host port, CPU and memory cases still fail at their limits, and runner restart
+recovery passes. These local results do not establish the pilot host's Docker
+configuration, VPN access controls, or capacity. A dedicated runner VM remains
+a stronger isolation target for a broader deployment, but is not part of the
+supported GPU pilot configuration.
