@@ -136,8 +136,17 @@ Research participation must be voluntary and independent of course grades. Befor
 
 ## 7. Self-Assessment Essays
 
-[INSERT WHEN FININSHED]
+- Ryan Self-Assessment:
 
+Over the course of the semester, I grew significantly in my ability to create and translate high-level requirements into an actual architecture.  I gained a lot of experience in creating design documents and user stories, which will be very helpful in a work environment. I also learned a lot about frontend development, which is something I did not have a lot of experience with before this.
+
+One decision I am particulary proud of is the frontend decisions.  I was in charge of all of the design decisions including what statistics were shown, where, and how they were shown, along with how the user will interact with the platform.  I am very proud of how the whole frontend of the platform turned out.  One decision I would change would be to not procrastinate so much on polishing the frontend.  I put it off until near the end of the semester, which resulted in a large workload near the end of the semester.
+
+The least certain part of our current design remains the robustness of the integration boundary between the frontend Code Runner and backend execution and data services under edge-case conditions.  This is something that we will have to test extensively as we progress next semester.  
+
+- Derek Self-Assessment:
+
+- Jason Self-Assessment:
 ## 8. Professional Biographies
 
 - **Ryan Sippy** works on the React and TypeScript user experience, student and professor workflows, and browser accessibility. The [task list](docs/design/Tasklist.md) records frontend tasks assigned to Ryan. Here is his [Bio](docs/Biographies/RyanSippyProfessionalBiography.md)
@@ -172,7 +181,9 @@ There have been no expenses so far in the project.  We are using UC hosting reso
 
 ### Evidence of effort
 
-[INSERT WHEN FINISHED]
+[Ryan Project Notebood](docs/notebooks/sippy_notebook.md)
+
+[Commit Log](https://github.com/techniview/techniview/commits/main/)
 
 
 ## Quick start
