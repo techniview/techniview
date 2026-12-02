@@ -5,7 +5,7 @@ services:
     build: ./go-judge
     image: techniview-go-judge:local
     ports:
-      - "${GO_JUDGE_PORT:-5050}:5050"
+      - "127.0.0.1:${GO_JUDGE_PORT:-5050}:5050"
     privileged: true
     cgroup: private
     init: true
@@ -24,7 +24,7 @@ services:
     container_name: techniview-mysql
     image: mysql:8.0
     ports:
-      - "${MYSQL_HOST_PORT:-3306}:3306"
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3306}:3306"
     environment:
       - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-root_password}
       - MYSQL_DATABASE=${MYSQL_DB:-app_db}
@@ -44,10 +44,9 @@ services:
     image: techniview-backend:local
     working_dir: /app
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./backend:/app
-      - ./:/workspace
     environment:
       - MYSQL_HOST=mysql
       - MYSQL_PORT=3306
@@ -69,7 +68,7 @@ services:
         condition: service_healthy
       go-judge:
         condition: service_healthy
-    command: bash -c "git -C /workspace config core.hooksPath .githooks 2>/dev/null || true; alembic upgrade head && python -m app.seed && uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+    command: bash -c "alembic upgrade head && python -m app.seed && uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
 
   app_worker:
     deploy:
@@ -135,11 +134,19 @@ services:
     image: techniview-frontend:local
     working_dir: /app
     ports:
-      - "${FRONTEND_PORT:-5173}:5173"
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
     volumes:
       - ./frontend:/app
       - /app/node_modules
-    command: sh -c "npm install --silent && npm run dev"
+    command: >-
+      sh -c 'set -e;
+      lock_hash=$$(sha256sum package.json package-lock.json | sha256sum | cut -d" " -f1);
+      marker=node_modules/.package-lock.sha256;
+      if [ ! -f "$$marker" ] || [ "$$(cat "$$marker")" != "$$lock_hash" ] || ! npm ls --depth=0 --silent; then
+        npm ci --silent;
+        printf "%s\n" "$$lock_hash" > "$$marker";
+      fi;
+      exec npm run dev'
     depends_on:
       - backend
 
