@@ -1,6 +1,6 @@
 :root {
     --tv-brand-blue: #006eaf;
-    --tv-brand-blue-dark: #006eaf;
+    --tv-brand-blue-dark: #005b91;
     --tv-focus-ring: rgb(0 110 175 / 30%);
     --tv-brand-soft: rgb(0 110 175 / 10%);
     --tv-brand-ink: #101820;
@@ -19,7 +19,7 @@
 :root[data-theme="dark"] {
     color-scheme: dark;
     --tv-brand-blue: #80cfff;
-    --tv-brand-blue-dark: #80cfff;
+    --tv-brand-blue-dark: #a6ddff;
     --tv-focus-ring: rgb(128 207 255 / 40%);
     --tv-brand-soft: rgb(128 207 255 / 14%);
     --tv-brand-ink: #edf5f9;
@@ -273,6 +273,31 @@ a:hover {
     padding: 16px 0 0;
     border-top: 1px solid var(--tv-brand-line);
 }
+.sidebar-report-issue {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+    padding: 0 10px;
+    border-radius: 6px;
+    color: var(--tv-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+.sidebar-report-issue:hover {
+    background: var(--tv-surface-hover);
+    color: var(--tv-brand-blue-dark);
+}
+.sidebar-report-issue > span:first-child {
+    display: inline-grid;
+    width: 20px;
+    height: 20px;
+    place-items: center;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    font-size: 12px;
+}
 .sidebar-theme {
     display: flex;
     align-items: center;
@@ -336,6 +361,7 @@ textarea:focus-visible {
     .app-layout[data-sidebar-collapsed="true"] .sidebar-user,
     .app-layout[data-sidebar-collapsed="true"] .sidebar-link-label,
     .app-layout[data-sidebar-collapsed="true"] .sidebar-logout-label,
+    .app-layout[data-sidebar-collapsed="true"] .sidebar-report-issue-label,
     .app-layout[data-sidebar-collapsed="true"] .sidebar-collapse-label {
         display: none;
     }
@@ -347,6 +373,10 @@ textarea:focus-visible {
         padding-left: 0;
     }
     .app-layout[data-sidebar-collapsed="true"] .sidebar-logout {
+        justify-content: center;
+        padding: 0;
+    }
+    .app-layout[data-sidebar-collapsed="true"] .sidebar-report-issue {
         justify-content: center;
         padding: 0;
     }

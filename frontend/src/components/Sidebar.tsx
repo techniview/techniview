@@ -130,6 +130,17 @@ export default function Sidebar({
             </div>
 
             <div className="sidebar-controls">
+                <a
+                    className="sidebar-report-issue"
+                    href="https://github.com/techniview/techniview/issues/new"
+                    rel="noreferrer"
+                    target="_blank"
+                    aria-label="Report an issue (opens GitHub in a new tab)"
+                    title={collapsed ? "Report an issue" : undefined}
+                >
+                    <span aria-hidden="true">?</span>
+                    <span className="sidebar-report-issue-label">Report an issue</span>
+                </a>
                 <div className="sidebar-theme">
                     <ThemeToggle />
                 </div>

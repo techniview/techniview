@@ -1,5 +1,9 @@
 # TechniView Technical Specification Document
 
+This dated design records the proposed two-VM architecture. The supported GPU
+pilot currently uses a single-host Compose stack; see the [deployment guide](../deployment.md)
+for its actual topology and security limits.
+
 **Goal:** Create a web-based learning platform for technical computer science questions.  
 **Team:** Ryan Sippy, Jason Bellerjeau, Derek Corniello.
 
@@ -12,7 +16,7 @@
 
 ## Architecture Summary
 
-TechniView uses two Docker Compose projects on separate Linux VMs. The application VM runs the web frontend, FastAPI, application workers, and MySQL. The dedicated runner VM executes untrusted code through standalone go-judge. The [deployment guide](../deployment.md) defines the current topology; D0 is a historical design snapshot. The components are:
+The proposed design uses two Docker Compose projects on separate Linux VMs. The application VM runs the web frontend, FastAPI, application workers, and MySQL. The dedicated runner VM executes untrusted code through standalone go-judge. D0 is a historical design snapshot. The components are:
 
 *   **Web UI:** The React client providing the interface for students and professors.
 *   **Backend Server:** A FastAPI application that processes HTTP requests, manages authorization, and coordinates data access.

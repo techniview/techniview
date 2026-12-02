@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Literal
 
 from fastapi import APIRouter, Header, Query
@@ -46,12 +47,34 @@ from ..services.progress import get_or_create_progress
 router = APIRouter(prefix="/problems", tags=["problems"])
 MAX_SOURCE_CODE_BYTES = 65535
 MAX_ACTIVE_PRACTICE_RUNS_PER_USER = 3
+MAX_USER_RUN_CASES = 10
+MAX_USER_RUN_CASE_FIELD_BYTES = 65535
+
+
+class UserRunCase(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    input: str
+    expected_output: str | None = None
+
+    @field_validator("input", "expected_output")
+    @classmethod
+    def case_field_byte_limit(cls, value: str | None) -> str | None:
+        if (
+            value is not None
+            and len(value.encode("utf-8")) > MAX_USER_RUN_CASE_FIELD_BYTES
+        ):
+            raise ValueError("case fields must not exceed 65535 UTF-8 bytes")
+        return value
 
 
 class RunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source_code: str = Field(min_length=1, max_length=MAX_SOURCE_CODE_BYTES)
+    cases: list[UserRunCase] | None = Field(
+        default=None, min_length=1, max_length=MAX_USER_RUN_CASES
+    )
 
     @field_validator("source_code")
     @classmethod
@@ -283,9 +306,10 @@ def run_public_cases(
 ):
     db.scalar(select(User.id).where(User.id == user.id).with_for_update())
     key_digest = hash_idempotency_key(idempotency_key)
-    fingerprint = request_fingerprint(
-        "public_run", {"problem_id": problem_id, "source_code": body.source_code}
-    )
+    fingerprint_payload = {"problem_id": problem_id, "source_code": body.source_code}
+    if body.cases is not None:
+        fingerprint_payload["cases"] = [case.model_dump() for case in body.cases]
+    fingerprint = request_fingerprint("public_run", fingerprint_payload)
     existing = find_existing_submission(
         db,
         user_id=user.id,
@@ -299,11 +323,25 @@ def run_public_cases(
 
         return _submission_response(existing)
     problem = _visible_problem(db, problem_id, user)
-    cases = [
-        case for case in problem.test_cases if case.visibility == TestVisibility.PUBLIC
-    ]
-    if not cases:
-        raise ApiError(409, "no_public_cases", "This problem has no public cases.")
+    if body.cases is None:
+        cases = [
+            case
+            for case in problem.test_cases
+            if case.visibility == TestVisibility.PUBLIC
+        ]
+        if not cases:
+            raise ApiError(409, "no_public_cases", "This problem has no public cases.")
+    else:
+        cases = [
+            SimpleNamespace(
+                id=-MAX_USER_RUN_CASES + index,
+                case_order=index + 1,
+                visibility=TestVisibility.PUBLIC,
+                input=case.input,
+                expected_output=case.expected_output,
+            )
+            for index, case in enumerate(body.cases)
+        ]
     active_runs = db.scalar(
         select(func.count())
         .select_from(Submission)
@@ -317,7 +355,7 @@ def run_public_cases(
         raise ApiError(
             429,
             "too_many_active_runs",
-            "Wait for an active public run to finish before starting another.",
+            "Wait for an active practice run to finish before starting another.",
         )
     submission = Submission(
         student_id=user.id,

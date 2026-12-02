@@ -1,9 +1,9 @@
 # GPU deployment
 
 The supported pilot setup runs the frontend, API, workers, MySQL, monitoring,
-and go-judge on the GPU host. It needs Docker Compose access, `openssl`, and
-`curl`; it does not need sudo. Docker itself must be able to run privileged
-containers with cgroup v2 for go-judge.
+and go-judge on the GPU host. It needs Docker Compose access, `openssl`, `curl`,
+and `python3`; it does not need sudo. Docker itself must be able to run
+privileged containers with cgroup v2 for go-judge.
 
 ## First setup
 
@@ -42,10 +42,13 @@ VPN audience and remove or change the demo accounts before any broader access.
 ./scripts/gpu-deploy down
 ```
 
-`deploy` rebuilds the backend and frontend from the current checkout. `down`
-stops containers but preserves named volumes. Do not use `docker compose down
---volumes` unless you intend to erase persistent data. To use a different env
-file, set `TECHNIVIEW_ENV_FILE=/path/to/file` before invoking the script.
+`doctor` checks Docker access, Compose configuration, the local app route, and
+the configured Ollama endpoint. It does not start containers, seed accounts, or
+load a model. `deploy` rebuilds the backend and frontend from the current
+checkout. `down` stops containers but preserves named volumes. Do not use
+`docker compose down --volumes` unless you intend to erase persistent data. To
+use a different env file, set `TECHNIVIEW_ENV_FILE=/path/to/file` before
+invoking the script.
 
 The script copies source secrets and monitoring configuration into Docker
 volumes because the system Docker daemon cannot bind-mount the GPU host's NFS
@@ -122,7 +125,7 @@ estimate; older submissions do not get requeued just by warming the model.
 - Login or nested page refresh fails: verify the path prefix is preserved by
   the proxy and `PUBLIC_HOST` matches the public hostname.
 
-Database backup and restore remain a separate follow-up. Until then, treat the
-MySQL volume as persistent but not backed up. Before enrolling participants,
-set up encrypted off-host backups and verify a restore. See
-[database recovery](database-recovery.md) for the current manual procedures.
+The repository includes hourly backup and daily prune systemd timers, but they
+must be configured and enabled on the host. Before enrolling participants, set
+up an encrypted off-host restic repository, run a backup, and verify a restore.
+See [database recovery](database-recovery.md) for timer setup and recovery steps.

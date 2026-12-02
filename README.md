@@ -10,6 +10,10 @@ LeetCode-style practice problems with class tracking attached. Built so intervie
 docker compose up -d --build
 ```
 
+The development services publish their ports on `127.0.0.1` only. Change the
+host ports in `.env` if needed; containers remain reachable to each other
+through Compose.
+
 - go-judge sandbox at http://localhost:5050 (private in production)
 - Backend at http://localhost:8000/api/docs
 - Frontend at http://localhost:5173
@@ -57,6 +61,11 @@ The [pilot participation form](docs/TECHNIVIEW_CONSENT_FORM.docx) also has a
   shows its assignment context above the editor.
 - **My Statistics:** Filter by difficulty and problem type to update the summary
   and charts. The theme toggle sits in the sidebar and the editor follows it.
+
+Problem pages also let students run up to ten custom inputs with optional
+expected outputs. Active runs show per-case progress. If checking a result or
+complexity estimate fails, a retry button checks it again. The sidebar's
+**Report an issue** link opens the project's GitHub issue form.
 
 ## Section 3: Design and test documents
 
@@ -133,17 +142,17 @@ for the controls and the remaining privileged-container risk.
 
 ## Dev setup
 
-You need hooks for formatting and tests. They live in `.githooks` and are shared
-through Git config. Install [uv](https://docs.astral.sh/uv/), then run `make install`
-after cloning. It creates the locked Python environment, installs frontend
-dependencies, and turns the hooks on. Hooks run checks only. They do not install
-tools or rewrite files.
+The tracked hook in `.githooks` runs checks for the areas touched by staged
+files. Install [uv](https://docs.astral.sh/uv/), then run `make install` after
+cloning. It creates the locked Python environment, installs frontend
+dependencies, and turns the hook on. Hooks do not install tools or rewrite
+files. Run `make check` when you want the full local suite.
 
 `make check` runs the local checks. `make verify` also builds the frontend and
 runs the temporary MySQL/go-judge integration suite. The checks are:
 
-- ruff check backend - lint imports and style
-- ruff format --check backend - verify 88-column, double-quote formatting
+- ruff check - lint backend and scripts
+- ruff format --check - verify formatting for backend and scripts
 - pytest - runs the backend test suite
 - tsc --noEmit - strict typecheck for the frontend, no `any`, no unused vars
 - eslint - strict TypeScript plus react-hooks rules for the frontend
@@ -165,8 +174,8 @@ make down  # docker compose down
 Read [docs/testing.md](docs/testing.md) for the full contributor workflow, test
 boundaries, CI jobs, and failure reproduction commands.
 
-When a hook fails, the commit is blocked and the failing command's output is shown;
-run the matching `make` command above to fix or reproduce it.
+When a hook fails, the commit is blocked and the failing command's output is
+shown. Run the matching `make` command above to reproduce it.
 
 ## Backend notes
 
@@ -213,8 +222,9 @@ database storage, does not read `.env`, and removes its containers on exit.
 For a hosted installation, use [the campus deployment guide](docs/deployment.md).
 The GPU pilot uses `./scripts/gpu-deploy init` for first setup and
 `./scripts/gpu-deploy deploy` for later updates. It serves the app at
-`/techniview` behind the host's HTTPS proxy. Legacy separate-host Compose
-templates remain available, but are not the supported GPU pilot workflow.
+`/techniview` behind the host's HTTPS proxy. The supported pilot runs the
+privileged runner on the same host as the application and database; see the
+deployment guide for the required host access restrictions.
 
 Add a new endpoint by creating a file in backend/app/routers and including it in backend/main.py:
 
@@ -295,7 +305,8 @@ recommendations appear on My Classes and at the top of the TechniView Trail.
 
 The [go-judge image](go-judge/Dockerfile) pins go-judge 1.13.3 and Python 3.14.8.
 The application owns the submission queue, attempt records, grading, and recovery.
-The runner VM owns sandbox execution only. The default is 16 go-judge execution
+go-judge owns sandbox execution only. In the GPU pilot, its privileged container
+shares the application host. The default is 16 go-judge execution
 slots under a 24-CPU quota. Four application worker containers with four
 processes each provide 16 application worker processes.
 `GO_JUDGE_PARALLELISM` and `DIRECT_WORKER_PROCESSES` set those limits. CPU quota is

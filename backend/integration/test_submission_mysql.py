@@ -96,6 +96,50 @@ def test_go_judge_finishes_without_api_polling(database, client, source, expecte
         assert {result.stdout for result in submission.case_results} == {"6\n", "0\n"}
 
 
+def test_custom_cases_finish_with_and_without_expected_output(database, client):
+    from app.models import Problem
+
+    problem = database.scalar(select(Problem).where(Problem.title == "Sum a List"))
+    created = client.post(
+        f"/api/problems/{problem.id}/run",
+        headers={"Idempotency-Key": uuid4().hex},
+        json={
+            "source_code": "def sum_list(values):\n    return sum(values)",
+            "cases": [
+                {"input": "[[1, 2, 3]]", "expected_output": "6"},
+                {"input": "[[4, 5]]"},
+            ],
+        },
+    )
+    created.raise_for_status()
+    submission_id = created.json()["id"]
+    deadline = time.monotonic() + 60
+    while True:
+        result = client.get(f"/api/submissions/{submission_id}")
+        result.raise_for_status()
+        payload = result.json()
+        if payload["done"]:
+            break
+        assert time.monotonic() < deadline, "Custom run did not finish"
+        time.sleep(0.2)
+
+    assert payload["is_practice_run"] is True
+    assert payload["status"] == "passed"
+    assert payload["score"] == 1
+    assert [case["case_order"] for case in payload["public_results"]] == [1, 2]
+    assert [case["expected_output"] for case in payload["public_results"]] == [
+        "6",
+        None,
+    ]
+    assert [case["stdout"] for case in payload["public_results"]] == [
+        "6\n",
+        "9\n",
+    ]
+    assert payload["public_results"][1]["friendly_message"] == (
+        "Completed. No expected output was provided."
+    )
+
+
 @pytest.mark.parametrize(
     "source", ["a" * 65536, "é" * 32768], ids=["ascii-overflow", "utf8-overflow"]
 )

@@ -7,9 +7,18 @@ import pytest
 from app.core.observability import HttpMetrics
 from app.models import (
     AssignmentItem,
+    Difficulty,
+    ExecutionMode,
+    Problem,
+    ProblemOrigin,
+    ProblemState,
+    ProblemTestCase,
     StudentPracticeProgress,
     Submission,
     SubmissionCaseResult,
+)
+from app.models import (
+    TestVisibility as Visibility,
 )
 from app.routers import metrics
 from app.routers.submissions import get_status_message
@@ -90,6 +99,7 @@ async def test_worker_runs_server_cases_and_redacts_hidden_case(
     assert body["status"] == "failed"
     assert body["score"] == 0.5
     assert body["passed_count"] == 1 and body["test_count"] == 2
+    assert body["completed_count"] == 2
     assert len(body["public_results"]) == 1
     assert body["public_results"][0]["stdout"] == "6\n"
     assert body["public_results"][0]["execution_time_ms"] == 125
@@ -195,6 +205,155 @@ async def test_public_run_idempotency_reuses_only_the_same_action(
     )
     assert intentional_repeat.status_code == 202
     assert intentional_repeat.json()["id"] != first.json()["id"]
+
+
+async def test_custom_practice_cases_are_durable_and_idempotent(
+    student_client, db_session
+):
+    problem_id = await _problem_id(student_client, "Sum a List")
+    student_id = (await student_client.get("/api/auth/me")).json()["id"]
+    progress_count_before = (
+        db_session.query(StudentPracticeProgress)
+        .filter_by(student_id=student_id, problem_id=problem_id)
+        .count()
+    )
+    payload = {
+        "source_code": "def sum_list(values): return sum(values)",
+        "cases": [
+            {"input": "[[1, 2, 3]]", "expected_output": "different"},
+            {"input": "[[4, 5]]"},
+        ],
+    }
+    key = uuid4().hex
+    first = await student_client.post(
+        f"/api/problems/{problem_id}/run",
+        json=payload,
+        headers={"Idempotency-Key": key},
+    )
+    retry = await student_client.post(
+        f"/api/problems/{problem_id}/run",
+        json=payload,
+        headers={"Idempotency-Key": key},
+    )
+    assert first.status_code == retry.status_code == 202
+    assert first.json()["id"] == retry.json()["id"]
+    results = (
+        db_session.query(SubmissionCaseResult)
+        .filter_by(submission_id=first.json()["id"])
+        .order_by(SubmissionCaseResult.case_order)
+        .all()
+    )
+    assert [result.case_order for result in results] == [1, 2]
+    assert all(result.test_case_id < 0 for result in results)
+    assert [result.expected_output for result in results] == ["different", None]
+    assert (
+        db_session.query(StudentPracticeProgress)
+        .filter_by(student_id=student_id, problem_id=problem_id)
+        .count()
+        == progress_count_before
+    )
+
+    changed_cases = {**payload, "cases": [{"input": "[[9]]"}]}
+    changed = await student_client.post(
+        f"/api/problems/{problem_id}/run",
+        json=changed_cases,
+        headers={"Idempotency-Key": key},
+    )
+    assert changed.status_code == 409
+    assert changed.json()["error"]["code"] == "idempotency_key_reused"
+
+
+@pytest.mark.parametrize("case_count", [0, 11])
+async def test_custom_practice_case_count_is_limited(student_client, case_count):
+    problem_id = await _problem_id(student_client, "Sum a List")
+    response = await student_client.post(
+        f"/api/problems/{problem_id}/run",
+        json={
+            "source_code": "def sum_list(values): return sum(values)",
+            "cases": [{"input": "[]"}] * case_count,
+        },
+        headers={"Idempotency-Key": uuid4().hex},
+    )
+    assert response.status_code == 422
+
+
+async def test_custom_practice_cases_use_call_and_stdin_execution_modes(
+    student_client, db_session
+):
+    call_problem_id = await _problem_id(student_client, "Sum a List")
+    stdin_problem = Problem(
+        origin=ProblemOrigin.IMPORTED,
+        state=ProblemState.PUBLISHED,
+        title="Temporary stdin run target",
+        prompt="Read and echo input.",
+        difficulty=Difficulty.EASY,
+        execution_mode=ExecutionMode.STDIN_STDOUT,
+        function_name="solve",
+        starter_code="def solve():\n    pass\n",
+        source_dataset="tests",
+        source_problem_id=f"stdin-{uuid4().hex}",
+    )
+    db_session.add(stdin_problem)
+    db_session.flush()
+    db_session.add(
+        ProblemTestCase(
+            problem_id=stdin_problem.id,
+            case_order=1,
+            visibility=Visibility.PUBLIC,
+            input="original input\n",
+            expected_output="original output\n",
+        )
+    )
+    db_session.commit()
+
+    call_run = await student_client.post(
+        f"/api/problems/{call_problem_id}/run",
+        json={
+            "source_code": "def sum_list(values): return sum(values)",
+            "cases": [{"input": "[[2, 3]]"}],
+        },
+        headers={"Idempotency-Key": uuid4().hex},
+    )
+    stdin_run = await student_client.post(
+        f"/api/problems/{stdin_problem.id}/run",
+        json={
+            "source_code": "def solve():\n    print(input())",
+            "cases": [{"input": "custom input\n"}],
+        },
+        headers={"Idempotency-Key": uuid4().hex},
+    )
+    assert call_run.status_code == stdin_run.status_code == 202
+    call_case = (
+        db_session.query(SubmissionCaseResult)
+        .filter_by(submission_id=call_run.json()["id"])
+        .one()
+    )
+    stdin_case = (
+        db_session.query(SubmissionCaseResult)
+        .filter_by(submission_id=stdin_run.json()["id"])
+        .one()
+    )
+    assert call_case.execution_stdin is None
+    assert stdin_case.execution_stdin == "custom input\n"
+    assert stdin_case.execution_expected_output is None
+
+
+async def test_practice_run_limit_includes_custom_runs(student_client, db_session):
+    problem_id = await _problem_id(student_client, "Sum a List")
+    responses = []
+    for _ in range(4):
+        responses.append(
+            await student_client.post(
+                f"/api/problems/{problem_id}/run",
+                json={
+                    "source_code": "def sum_list(values): return sum(values)",
+                    "cases": [{"input": "[[1]]"}],
+                },
+                headers={"Idempotency-Key": uuid4().hex},
+            )
+        )
+    assert [response.status_code for response in responses] == [202, 202, 202, 429]
+    assert responses[3].json()["error"]["code"] == "too_many_active_runs"
 
 
 async def test_expired_idempotency_key_creates_a_new_run(student_client, db_session):

@@ -1,43 +1,3 @@
-.student-courses-page,
-.student-course-page,
-.student-curriculum-page,
-.student-problems-page,
-.student-statistics-page {
-    width: min(100%, 1320px);
-    margin: 0 auto;
-    color: var(--tv-brand-ink);
-}
-
-.student-courses-page .page-header,
-.student-course-page .page-header,
-.student-curriculum-page .page-header,
-.student-problems-page .page-header,
-.student-statistics-page .page-header {
-    margin-bottom: 26px;
-}
-
-.student-courses-page .page-header h1,
-.student-course-page .page-header h1,
-.student-curriculum-page .page-header h1,
-.student-problems-page .page-header h1,
-.student-statistics-page .page-header h1 {
-    margin: 0;
-    color: var(--tv-brand-ink);
-    font-size: clamp(28px, 4vw, 36px);
-    letter-spacing: -0.035em;
-}
-
-.student-courses-page .page-header > p:last-child,
-.student-course-page .page-header > p:last-child,
-.student-curriculum-page .page-header > p:last-child,
-.student-problems-page .page-header > p:last-child,
-.student-statistics-page .page-header > p:last-child {
-    max-width: 680px;
-    margin: 9px 0 0;
-    color: var(--tv-brand-muted);
-    line-height: 1.55;
-}
-
 .student-courses-page > ul {
     display: grid;
     gap: 12px;
@@ -48,9 +8,6 @@
 
 .student-courses-page > ul > li {
     padding: 18px 20px;
-    border: 1px solid var(--tv-brand-line);
-    border-radius: 8px;
-    background: var(--tv-brand-white);
 }
 
 .student-courses-page > ul > li > a,
@@ -76,9 +33,6 @@
 .recommendations-section {
     margin: 0 0 24px;
     padding: 22px 24px;
-    border: 1px solid var(--tv-brand-line);
-    border-radius: 12px;
-    background: var(--tv-brand-white);
 }
 .student-courses-page > .recommendations-section {
     margin-top: 28px;
@@ -191,54 +145,10 @@
     color: var(--tv-brand-muted);
 }
 
-.student-statistics-page .filter-panel {
-    margin-bottom: 24px;
-}
-
-.student-statistics-page .filter-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 12px 16px;
-}
-
-.student-statistics-page .filter-controls label {
-    display: grid;
-    gap: 7px;
-    min-width: min(230px, 100%);
-    color: var(--tv-text-secondary);
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.student-statistics-page select,
-.student-statistics-page .filter-controls button {
-    min-height: 40px;
-    padding: 0 12px;
-    border: 1px solid var(--tv-brand-line);
-    border-radius: 5px;
-    background: var(--tv-brand-white);
-    color: var(--tv-brand-ink);
-}
-
-.student-statistics-page .filter-controls button {
-    color: var(--tv-text-secondary);
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.student-statistics-page .filter-controls button:hover {
-    border-color: var(--tv-brand-blue);
-    color: var(--tv-brand-blue-dark);
-}
-
 .student-statistics-page .statistics-summary {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     margin: 0;
-    border: 1px solid var(--tv-brand-line);
-    border-radius: 10px;
-    background: var(--tv-brand-white);
 }
 
 .student-statistics-page .statistics-summary > div {
@@ -330,41 +240,20 @@
     font-weight: 700;
     cursor: pointer;
 }
-.student-problems-page .table-wrapper {
-    overflow-x: auto;
-    border: 1px solid var(--tv-brand-line);
-    border-radius: 8px;
-    background: var(--tv-brand-white);
-}
-
 .student-problems-page table {
-    width: 100%;
     min-width: 670px;
     table-layout: fixed;
-    border-collapse: collapse;
     text-align: center;
-    font-size: 13px;
-}
-
-.student-problems-page thead {
-    background: var(--tv-surface-muted);
-    color: var(--tv-brand-muted);
 }
 
 .student-problems-page th,
 .student-problems-page td {
-    padding: 13px 16px;
-    border-bottom: 1px solid var(--tv-brand-line);
     border-right: 1px solid var(--tv-brand-line);
     vertical-align: middle;
 }
 
 .student-problems-page tr > :last-child {
     border-right: 0;
-}
-
-.student-problems-page tbody tr:last-child > * {
-    border-bottom: 0;
 }
 
 .student-problems-page tbody th {
@@ -425,10 +314,6 @@
 :root[data-theme="dark"] .difficulty-hard {
     background: #582f31;
     color: #ffc4bd;
-}
-
-.student-problems-page tbody tr:hover {
-    background: var(--tv-surface-hover);
 }
 
 .student-problems-page a {
@@ -646,23 +531,6 @@ html:has(.trail-dialog[open]) {
     text-decoration: underline;
 }
 
-.problem-page .page-header {
-    margin-bottom: 22px;
-}
-
-.problem-page .page-header h1 {
-    margin: 0;
-    color: var(--tv-brand-ink);
-    font-size: clamp(28px, 4vw, 36px);
-    letter-spacing: -0.035em;
-}
-
-.problem-page .page-header > p:last-child {
-    margin: 9px 0 0;
-    color: var(--tv-brand-muted);
-    font-size: 13px;
-}
-
 .problem-context-select {
     margin-bottom: 18px;
     padding-bottom: 18px;
@@ -798,6 +666,80 @@ html:has(.trail-dialog[open]) {
     border-color: var(--tv-brand-blue);
 }
 
+.custom-test-cases {
+    display: grid;
+    gap: 12px;
+    margin: 14px 0 0;
+    padding: 14px;
+    border: 1px solid var(--tv-brand-line);
+    border-radius: 7px;
+}
+.custom-test-cases legend {
+    padding: 0 5px;
+    color: var(--tv-brand-ink);
+    font-size: 13px;
+    font-weight: 700;
+}
+.custom-test-cases > p {
+    margin: 0;
+    color: var(--tv-brand-muted);
+    font-size: 12px;
+}
+.custom-test-case {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 10px 0;
+    border-top: 1px solid var(--tv-brand-line);
+}
+.custom-test-case label {
+    display: grid;
+    gap: 6px;
+    color: var(--tv-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+.custom-test-case .custom-test-case-empty,
+.custom-test-case-check {
+    display: flex;
+    grid-auto-flow: column;
+    align-items: center;
+    justify-content: start;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 500;
+}
+.custom-test-case-empty {
+    grid-column: 1 / -1;
+}
+.custom-test-case input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+}
+.custom-test-case textarea {
+    min-height: 62px;
+    resize: vertical;
+    padding: 8px;
+    border: 1px solid var(--tv-brand-line);
+    border-radius: 5px;
+    background: var(--tv-editor-surface);
+    color: var(--tv-brand-ink);
+    font-family: monospace;
+    font-size: 12px;
+}
+.custom-test-cases button {
+    justify-self: start;
+    margin: 0;
+    border-color: var(--tv-brand-line);
+    background: var(--tv-brand-white);
+    color: var(--tv-text-secondary);
+}
+.custom-test-cases button:hover:not(:disabled) {
+    border-color: var(--tv-brand-blue);
+    background: var(--tv-surface-hover);
+}
+
 .problem-editor > .submission-results {
     margin-top: 16px;
     padding: 16px 0 0;
@@ -820,6 +762,9 @@ html:has(.trail-dialog[open]) {
     border-color: var(--tv-brand-blue-dark);
     background: var(--tv-brand-blue-dark);
 }
+:root[data-theme="dark"] .problem-editor button:hover:not(:disabled) {
+    color: var(--tv-brand-paper);
+}
 
 .problem-editor button:disabled {
     opacity: 0.55;
@@ -838,21 +783,9 @@ html:has(.trail-dialog[open]) {
 }
 
 @media (max-width: 640px) {
-    .student-statistics-page .filter-panel {
-        align-items: stretch;
-        flex-direction: column;
-        padding: 17px;
+    .custom-test-case {
+        grid-template-columns: 1fr;
     }
-
-    .student-statistics-page .filter-controls {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .student-statistics-page .filter-controls label {
-        min-width: 0;
-    }
-
     .student-courses-page > ul > li {
         padding: 16px;
     }

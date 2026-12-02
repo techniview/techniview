@@ -9,7 +9,7 @@ from ..models import ExecutionMode, Problem, ProblemTestCase, SubmissionCaseResu
 class CaseExecution:
     source_code: str
     stdin: str | None
-    expected_output: str
+    expected_output: str | None
 
 
 def _normalized_json(value: str) -> str:
@@ -192,7 +192,11 @@ print(__techniview_json.dumps(
     return CaseExecution(
         source_code=(tree_prelude or linked_list_prelude or source_code) + harness,
         stdin=None,
-        expected_output=_normalized_json(test_case.expected_output),
+        expected_output=(
+            _normalized_json(test_case.expected_output)
+            if test_case.expected_output is not None
+            else None
+        ),
     )
 
 

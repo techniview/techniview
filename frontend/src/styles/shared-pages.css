@@ -1,0 +1,228 @@
+.student-courses-page,
+.student-course-page,
+.student-curriculum-page,
+.student-problems-page,
+.student-statistics-page,
+.teacher-classes-page,
+.teacher-class-page,
+.teacher-problem-page,
+.teacher-overall-stats-page,
+.problem-page {
+    width: min(100%, 1320px);
+    margin: 0 auto;
+    color: var(--tv-brand-ink);
+}
+
+.student-courses-page .page-header,
+.student-course-page .page-header,
+.student-curriculum-page .page-header,
+.student-problems-page .page-header,
+.student-statistics-page .page-header,
+.teacher-classes-page .page-header,
+.teacher-class-page .page-header,
+.teacher-problem-page .page-header,
+.teacher-overall-stats-page .page-header,
+.problem-page .page-header {
+    margin-bottom: 26px;
+}
+
+.student-courses-page .page-header h1,
+.student-course-page .page-header h1,
+.student-curriculum-page .page-header h1,
+.student-problems-page .page-header h1,
+.student-statistics-page .page-header h1,
+.teacher-classes-page .page-header h1,
+.teacher-class-page .page-header h1,
+.teacher-problem-page .page-header h1,
+.teacher-overall-stats-page .page-header h1,
+.problem-page .page-header h1 {
+    margin: 0;
+    color: var(--tv-brand-ink);
+    font-size: clamp(28px, 4vw, 36px);
+    letter-spacing: -0.035em;
+}
+
+.student-courses-page .page-header > p:last-child,
+.student-course-page .page-header > p:last-child,
+.student-curriculum-page .page-header > p:last-child,
+.student-problems-page .page-header > p:last-child,
+.student-statistics-page .page-header > p:last-child,
+.teacher-classes-page .page-header > p:last-child,
+.teacher-class-page .page-header > p:last-child,
+.teacher-problem-page .page-header > p:last-child,
+.teacher-overall-stats-page .page-header > p:last-child,
+.problem-page .page-header > p:last-child {
+    max-width: 680px;
+    margin: 9px 0 0;
+    color: var(--tv-brand-muted);
+    line-height: 1.55;
+}
+
+.student-statistics-page .filter-panel,
+.teacher-class-page .filter-panel,
+.teacher-problem-page .filter-panel,
+.teacher-overall-stats-page .filter-panel {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 20px;
+    padding: 20px 22px;
+    border: 1px solid var(--tv-brand-line);
+    border-radius: 8px;
+    background: var(--tv-brand-white);
+}
+
+.student-statistics-page .filter-panel h2,
+.teacher-class-page .filter-panel h2,
+.teacher-problem-page .filter-panel h2,
+.teacher-overall-stats-page .filter-panel h2,
+.teacher-overall-stats-page section > h2 {
+    margin: 0;
+    color: var(--tv-brand-ink);
+    font-size: 17px;
+}
+
+.student-statistics-page .filter-panel p,
+.teacher-class-page .filter-panel p,
+.teacher-problem-page .filter-panel p,
+.teacher-overall-stats-page .filter-panel p {
+    margin: 6px 0 0;
+    color: var(--tv-brand-muted);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.student-statistics-page .filter-controls,
+.teacher-overall-stats-page .filter-controls,
+.teacher-problem-page .filter-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+}
+
+.student-statistics-page .filter-controls label,
+.teacher-class-page .filter-panel label,
+.teacher-problem-page .filter-panel label,
+.teacher-overall-stats-page .filter-controls label {
+    display: grid;
+    gap: 7px;
+    min-width: min(230px, 100%);
+    color: var(--tv-text-secondary);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.student-statistics-page .filter-panel select,
+.teacher-class-page select,
+.teacher-problem-page select,
+.teacher-overall-stats-page select {
+    min-height: 40px;
+    padding: 0 34px 0 11px;
+    border: 1px solid var(--tv-brand-line);
+    border-radius: 5px;
+    background: var(--tv-brand-white);
+    color: var(--tv-brand-ink);
+}
+
+.student-statistics-page .filter-controls button,
+.teacher-overall-stats-page .filter-controls button {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--tv-brand-line);
+    border-radius: 5px;
+    background: var(--tv-brand-white);
+    color: var(--tv-text-secondary);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.student-statistics-page .filter-controls button:hover,
+.teacher-overall-stats-page .filter-controls button:hover {
+    border-color: var(--tv-brand-blue);
+    color: var(--tv-brand-blue-dark);
+}
+
+.student-courses-page > ul > li,
+.teacher-course-list > li,
+.recommendations-section,
+.student-statistics-page .statistics-summary,
+.teacher-overall-stats-page .stat-card-grid {
+    border: 1px solid var(--tv-brand-line);
+    border-radius: 8px;
+    background: var(--tv-brand-white);
+}
+
+.teacher-class-page .table-wrapper,
+.teacher-problem-page .table-wrapper,
+.student-problems-page .table-wrapper {
+    overflow-x: auto;
+    border: 1px solid var(--tv-brand-line);
+    border-radius: 8px;
+    background: var(--tv-brand-white);
+}
+
+.teacher-class-page table,
+.teacher-problem-page table,
+.student-problems-page table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 13px;
+}
+
+.teacher-class-page thead,
+.teacher-problem-page thead,
+.student-problems-page thead {
+    background: var(--tv-surface-muted);
+    color: var(--tv-brand-muted);
+}
+
+.teacher-class-page th,
+.teacher-class-page td,
+.teacher-problem-page th,
+.teacher-problem-page td,
+.student-problems-page th,
+.student-problems-page td {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--tv-brand-line);
+    white-space: nowrap;
+}
+
+.teacher-class-page tbody tr:last-child > *,
+.teacher-problem-page tbody tr:last-child > *,
+.student-problems-page tbody tr:last-child > * {
+    border-bottom: 0;
+}
+
+.teacher-class-page tbody tr:hover,
+.teacher-problem-page tbody tr:hover,
+.student-problems-page tbody tr:hover {
+    background: var(--tv-surface-hover);
+}
+
+@media (max-width: 640px) {
+    .student-statistics-page .filter-panel,
+    .teacher-class-page .filter-panel,
+    .teacher-problem-page .filter-panel,
+    .teacher-overall-stats-page .filter-panel {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 17px;
+    }
+
+    .student-statistics-page .filter-controls,
+    .teacher-overall-stats-page .filter-controls,
+    .teacher-problem-page .filter-controls {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .student-statistics-page .filter-controls label,
+    .teacher-class-page .filter-panel label,
+    .teacher-problem-page .filter-panel label,
+    .teacher-overall-stats-page .filter-controls label {
+        min-width: 0;
+    }
+}

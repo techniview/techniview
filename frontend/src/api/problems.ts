@@ -71,11 +71,15 @@ export function runPublicCases(
     problemId: number,
     sourceCode: string,
     idempotencyKey: string,
+    cases?: Array<{ input: string; expected_output: string | null }>,
 ) {
     return apiRequest<Submission>(`/api/problems/${problemId}/run`, {
         method: "POST",
         headers: { "Idempotency-Key": idempotencyKey },
-        body: JSON.stringify({ source_code: sourceCode }),
+        body: JSON.stringify({
+            source_code: sourceCode,
+            ...(cases && cases.length > 0 ? { cases } : {}),
+        }),
     });
 }
 

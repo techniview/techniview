@@ -38,7 +38,8 @@ init_env() {
 
 prepare() {
   local secrets="$HOME/.local/share/techniview/secrets"
-  mkdir -p -m 700 "$secrets"
+  mkdir -p "$secrets"
+  chmod 700 "$secrets"
   for name in mysql_root_password mysql_password email_signing_key resend_api_key; do
     if [[ ! -e "$secrets/$name" ]]; then
       case $name in
@@ -57,14 +58,42 @@ prepare() {
 }
 
 check_local_route() {
-  local frontend_address
-  frontend_address=$("${compose[@]}" port frontend 80 2>/dev/null || true)
-  if [[ -n $frontend_address ]] && curl --fail --silent "http://$frontend_address/techniview/" >/dev/null; then
-    echo 'Local app route responds.'
-  else
-    echo 'Local app route is not responding; check frontend status and logs.' >&2
-    exit 1
-  fi
+  local frontend_address attempt
+  for ((attempt = 1; attempt <= 12; attempt++)); do
+    frontend_address=$("${compose[@]}" port frontend 80 2>/dev/null || true)
+    if [[ -n $frontend_address ]] \
+      && curl --connect-timeout 2 --max-time 5 --fail --silent \
+        "http://$frontend_address/techniview/" >/dev/null \
+      && curl --connect-timeout 2 --max-time 5 --fail --silent \
+        "http://$frontend_address/techniview/api/health" >/dev/null; then
+      echo 'Local frontend and API health routes respond.'
+      return
+    fi
+    sleep 5
+  done
+  echo 'Local frontend or API health route is not responding.' >&2
+  "${compose[@]}" ps >&2 || true
+  exit 1
+}
+
+check_worker_replicas() {
+  local service expected running
+  for service in app_worker complexity_worker; do
+    expected=$("${compose[@]}" config --format json | python3 -c \
+      'import json,sys; print(json.load(sys.stdin)["services"][sys.argv[1]]["deploy"]["replicas"])' \
+      "$service")
+    if [[ ! $expected =~ ^[0-9]+$ ]]; then
+      echo "Could not read the configured $service replica count." >&2
+      return 1
+    fi
+    running=$("${compose[@]}" ps --status running -q "$service" | awk 'NF { count++ } END { print count+0 }')
+    if (( running < expected )); then
+      echo "Expected $expected running $service replicas; found $running." >&2
+      "${compose[@]}" ps "$service" >&2 || true
+      return 1
+    fi
+    echo "$service replicas: $running/$expected running."
+  done
 }
 
 check_ollama() {
@@ -123,6 +152,7 @@ case $command in
     ensure_ollama_proxy
     "${compose[@]}" up -d --build --wait
     check_local_route
+    check_worker_replicas
     warm_ollama
     "${compose[@]}" exec -T backend python -m app.seed
     echo 'GPU deployment is ready. Demo accounts: teacher@techniview.local / teacher-demo; student@techniview.local / student-demo.'
@@ -132,7 +162,8 @@ case $command in
     docker info >/dev/null
     "${compose[@]}" config -q
     check_local_route
-    warm_ollama
+    check_worker_replicas
+    check_ollama
     ;;
   deploy)
     [[ -f $env_file ]] || { echo "Missing $env_file; run init." >&2; exit 1; }
@@ -141,6 +172,7 @@ case $command in
     ensure_ollama_proxy
     "${compose[@]}" up -d --build --wait
     check_local_route
+    check_worker_replicas
     check_ollama
     ;;
   warm-ollama)

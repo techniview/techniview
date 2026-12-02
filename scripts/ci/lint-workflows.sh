@@ -11,8 +11,9 @@ else
 fi
 
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck -S warning .githooks/pre-commit scripts/setup-hooks.sh scripts/ci/*.sh \
-    scripts/backup-mysql.sh scripts/verify-direct-runner.sh
+  shellcheck -S warning .githooks/pre-commit scripts/ci/*.sh \
+    scripts/backup-mysql.sh scripts/gpu-deploy scripts/prepare-docker-volumes.sh \
+    scripts/verify-direct-runner.sh
 else
   echo "shellcheck is required to lint shell scripts." >&2
   exit 1
