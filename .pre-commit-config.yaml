@@ -3,43 +3,43 @@ repos:
     hooks:
       - id: ruff-check
         name: ruff check
-        entry: uv run ruff check backend
+        entry: uv run ruff check backend scripts/tests scripts/performance scripts/probe-runner-network.py
         language: system
-        always_run: true
+        files: ^(backend/|scripts/(tests|performance)/|scripts/probe-runner-network\.py$|pyproject\.toml$|uv\.lock$)
         pass_filenames: false
       - id: ruff-format
         name: ruff format check
-        entry: uv run ruff format --check backend
+        entry: uv run ruff format --check backend scripts/tests scripts/performance scripts/probe-runner-network.py
         language: system
-        always_run: true
+        files: ^(backend/|scripts/(tests|performance)/|scripts/probe-runner-network\.py$|pyproject\.toml$|uv\.lock$)
         pass_filenames: false
       - id: pytest
         name: pytest
         entry: uv run python -m pytest -q
         language: system
-        always_run: true
+        files: ^(backend/|scripts/tests/|pyproject\.toml$|uv\.lock$)
         pass_filenames: false
       - id: frontend-typecheck
         name: frontend typecheck
         entry: bash -c 'cd frontend && npx tsc --noEmit'
         language: system
-        always_run: true
+        files: ^frontend/
         pass_filenames: false
       - id: frontend-eslint
         name: frontend eslint
         entry: bash -c 'cd frontend && npx eslint .'
         language: system
-        always_run: true
+        files: ^frontend/
         pass_filenames: false
       - id: frontend-prettier
         name: frontend prettier
         entry: bash -c 'cd frontend && npx prettier --check .'
         language: system
-        always_run: true
+        files: ^frontend/
         pass_filenames: false
       - id: frontend-vitest
         name: frontend vitest
         entry: bash -c 'cd frontend && npm test'
         language: system
-        always_run: true
+        files: ^frontend/
         pass_filenames: false

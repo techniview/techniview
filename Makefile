@@ -37,13 +37,13 @@ hooks:
 	@echo "No pre-commit install needed, .githooks/pre-commit is versioned"
 
 fmt:
-	uv run ruff check backend scripts/probe-runner-network.py --fix
-	uv run ruff format backend scripts/probe-runner-network.py
+	uv run ruff check backend scripts/tests scripts/performance scripts/probe-runner-network.py --fix
+	uv run ruff format backend scripts/tests scripts/performance scripts/probe-runner-network.py
 	cd frontend && npx prettier --write .
 
 lint:
-	uv run ruff check backend scripts/probe-runner-network.py
-	uv run ruff format --check backend scripts/probe-runner-network.py
+	uv run ruff check backend scripts/tests scripts/performance scripts/probe-runner-network.py
+	uv run ruff format --check backend scripts/tests scripts/performance scripts/probe-runner-network.py
 	cd frontend && npx tsc --noEmit
 	cd frontend && npx eslint .
 	cd frontend && npx prettier --check .
