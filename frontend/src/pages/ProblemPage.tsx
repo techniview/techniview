@@ -127,6 +127,10 @@ function submissionMessage(submission: Submission): string {
     return `${submission.status.replace(/_/g, " ")} — ${submission.passed_count}/${submission.test_count} tests passed.`;
 }
 
+function formatSeconds(value: number): string {
+    return `${Number(value.toFixed(2))} sec`;
+}
+
 export default function ProblemPage() {
     const theme = useTheme();
     const { problemId } = useParams();
@@ -135,6 +139,15 @@ export default function ProblemPage() {
     const [problem, setProblem] = useState<ProblemDetail | null>(null);
     const [sourceCode, setSourceCode] = useState("");
     const [submission, setSubmission] = useState<Submission | null>(null);
+    const [customCases, setCustomCases] = useState([
+        {
+            input: "",
+            expectedOutput: "",
+            checkExpectedOutput: false,
+            includeEmptyInput: false,
+        },
+    ]);
+    const [isCustomRun, setIsCustomRun] = useState(false);
     const [complexity, setComplexity] = useState<ComplexityAnalysis | null>(null);
     const [assignmentItemId, setAssignmentItemId] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -245,7 +258,7 @@ export default function ProblemPage() {
     }, [location.search, parsedProblemId]);
 
     useEffect(() => {
-        if (!submission || submission.done) {
+        if (!submission || submission.done || error) {
             return;
         }
 
@@ -272,10 +285,17 @@ export default function ProblemPage() {
             isCurrent = false;
             window.clearInterval(poll);
         };
-    }, [submission]);
+    }, [error, submission]);
 
     useEffect(() => {
         if (!submission?.done || submission.is_practice_run) {
+            return;
+        }
+        if (
+            complexity !== null &&
+            complexity.status !== "queued" &&
+            complexity.status !== "processing"
+        ) {
             return;
         }
 
@@ -288,9 +308,6 @@ export default function ProblemPage() {
                     return;
                 }
                 setComplexity(result);
-                if (result.status === "queued" || result.status === "processing") {
-                    timeout = window.setTimeout(pollComplexity, POLL_INTERVAL_MS);
-                }
             } catch {
                 if (isCurrent) {
                     setComplexity({
@@ -306,16 +323,20 @@ export default function ProblemPage() {
             }
         };
 
-        void pollComplexity();
+        if (complexity === null) {
+            void pollComplexity();
+        } else {
+            timeout = window.setTimeout(() => void pollComplexity(), POLL_INTERVAL_MS);
+        }
         return () => {
             isCurrent = false;
             if (timeout !== undefined) {
                 window.clearTimeout(timeout);
             }
         };
-    }, [submission]);
+    }, [complexity, submission]);
 
-    async function handleRun() {
+    async function handleRun(useCustomCases = false) {
         if (!problem || !sourceCode.trim() || isRunning) {
             return;
         }
@@ -323,13 +344,40 @@ export default function ProblemPage() {
         setError(null);
         setSubmission(null);
         setComplexity(null);
+        const cases = customCases.some(
+            (item) =>
+                item.input !== "" || item.checkExpectedOutput || item.includeEmptyInput,
+        )
+            ? customCases
+                  .filter(
+                      (item) =>
+                          item.input !== "" ||
+                          item.checkExpectedOutput ||
+                          item.includeEmptyInput,
+                  )
+                  .map((item) => ({
+                      input: item.includeEmptyInput ? "" : item.input,
+                      expected_output: item.checkExpectedOutput
+                          ? item.expectedOutput
+                          : null,
+                  }))
+            : undefined;
+        const selectedCases = useCustomCases ? cases : undefined;
+        if (useCustomCases && selectedCases === undefined) return;
+        setIsCustomRun(selectedCases !== undefined);
         setIsRunning(true);
         const action = requestKey("public_run", {
             problem_id: problem.id,
             source_code: sourceCode,
+            cases: selectedCases,
         });
         try {
-            const createdRun = await runPublicCases(problem.id, sourceCode, action.key);
+            const createdRun = await runPublicCases(
+                problem.id,
+                sourceCode,
+                action.key,
+                selectedCases,
+            );
             setSubmission(createdRun);
             completeRequest(action);
             if (createdRun.done) {
@@ -343,6 +391,22 @@ export default function ProblemPage() {
             );
             setIsRunning(false);
         }
+    }
+
+    async function retryResultPoll() {
+        if (!submission) return;
+        setError(null);
+        try {
+            const updatedSubmission = await getSubmission(submission.id);
+            setSubmission(updatedSubmission);
+            setIsRunning(!updatedSubmission.done);
+        } catch {
+            setError("We could not retrieve the execution result. Try again.");
+        }
+    }
+
+    async function retryComplexityPoll() {
+        setComplexity(null);
     }
 
     async function handleSubmit() {
@@ -569,6 +633,130 @@ export default function ProblemPage() {
                             value={sourceCode}
                         />
                     </div>
+                    <fieldset className="custom-test-cases" disabled={isRunning}>
+                        <legend>Custom test cases</legend>
+                        <p>
+                            Optional. Add up to 10 inputs. Expected output is optional.
+                        </p>
+                        {customCases.map((testCase, index) => (
+                            <div className="custom-test-case" key={index}>
+                                <label className="custom-test-case-empty">
+                                    <input
+                                        checked={testCase.includeEmptyInput}
+                                        onChange={(event) =>
+                                            setCustomCases((current) =>
+                                                current.map((item, itemIndex) =>
+                                                    itemIndex === index
+                                                        ? {
+                                                              ...item,
+                                                              includeEmptyInput:
+                                                                  event.target.checked,
+                                                          }
+                                                        : item,
+                                                ),
+                                            )
+                                        }
+                                        type="checkbox"
+                                    />
+                                    Use an empty input for this case
+                                </label>
+                                <label>
+                                    Input {index + 1}
+                                    <textarea
+                                        disabled={testCase.includeEmptyInput}
+                                        value={testCase.input}
+                                        onChange={(event) =>
+                                            setCustomCases((current) =>
+                                                current.map((item, itemIndex) =>
+                                                    itemIndex === index
+                                                        ? {
+                                                              ...item,
+                                                              input: event.target.value,
+                                                          }
+                                                        : item,
+                                                ),
+                                            )
+                                        }
+                                    />
+                                </label>
+                                <label>
+                                    Expected output (optional)
+                                    <span className="custom-test-case-check">
+                                        <input
+                                            aria-label="Check expected output"
+                                            checked={testCase.checkExpectedOutput}
+                                            onChange={(event) =>
+                                                setCustomCases((current) =>
+                                                    current.map((item, itemIndex) =>
+                                                        itemIndex === index
+                                                            ? {
+                                                                  ...item,
+                                                                  checkExpectedOutput:
+                                                                      event.target
+                                                                          .checked,
+                                                              }
+                                                            : item,
+                                                    ),
+                                                )
+                                            }
+                                            type="checkbox"
+                                        />
+                                        Check expected output
+                                    </span>
+                                    <textarea
+                                        disabled={!testCase.checkExpectedOutput}
+                                        value={testCase.expectedOutput}
+                                        onChange={(event) =>
+                                            setCustomCases((current) =>
+                                                current.map((item, itemIndex) =>
+                                                    itemIndex === index
+                                                        ? {
+                                                              ...item,
+                                                              expectedOutput:
+                                                                  event.target.value,
+                                                          }
+                                                        : item,
+                                                ),
+                                            )
+                                        }
+                                    />
+                                </label>
+                                {customCases.length > 1 && (
+                                    <button
+                                        onClick={() =>
+                                            setCustomCases((current) =>
+                                                current.filter(
+                                                    (_, itemIndex) =>
+                                                        itemIndex !== index,
+                                                ),
+                                            )
+                                        }
+                                        type="button"
+                                    >
+                                        Remove case
+                                    </button>
+                                )}
+                            </div>
+                        ))}
+                        {customCases.length < 10 && (
+                            <button
+                                onClick={() =>
+                                    setCustomCases((current) => [
+                                        ...current,
+                                        {
+                                            input: "",
+                                            expectedOutput: "",
+                                            checkExpectedOutput: false,
+                                            includeEmptyInput: false,
+                                        },
+                                    ])
+                                }
+                                type="button"
+                            >
+                                Add test case
+                            </button>
+                        )}
+                    </fieldset>
                     <button
                         disabled={isRunning || !sourceCode.trim()}
                         onClick={() => void handleRun()}
@@ -576,6 +764,20 @@ export default function ProblemPage() {
                     >
                         {isRunning ? "Working..." : "Run public cases"}
                     </button>
+                    {customCases.some(
+                        (item) =>
+                            item.input !== "" ||
+                            item.checkExpectedOutput ||
+                            item.includeEmptyInput,
+                    ) && (
+                        <button
+                            disabled={isRunning || !sourceCode.trim()}
+                            onClick={() => void handleRun(true)}
+                            type="button"
+                        >
+                            {isRunning ? "Working..." : "Run custom cases"}
+                        </button>
+                    )}
                     <button
                         disabled={isRunning || !sourceCode.trim()}
                         onClick={() => void handleSubmit()}
@@ -583,6 +785,9 @@ export default function ProblemPage() {
                     >
                         Submit for grading
                     </button>
+                    {isRunning && !submission && (
+                        <p aria-live="polite">Requesting execution...</p>
+                    )}
                     {submission && (
                         <section
                             aria-live="polite"
@@ -591,10 +796,59 @@ export default function ProblemPage() {
                         >
                             <h3 id="result-heading">
                                 {submission.is_practice_run
-                                    ? "Public case results"
+                                    ? isCustomRun
+                                        ? "Custom case results"
+                                        : "Public case results"
                                     : "Submission result"}
                             </h3>
-                            <p>{submissionMessage(submission)}</p>
+                            <p>
+                                {isCustomRun &&
+                                submission.is_practice_run &&
+                                submission.done
+                                    ? `${submission.public_results.filter((result) => result.phase === "complete").length}/${submission.test_count} custom cases completed.`
+                                    : submissionMessage(submission)}
+                            </p>
+                            {!submission.done && (
+                                <p className="submission-progress">
+                                    <span>
+                                        Completed cases: {submission.completed_count}/
+                                        {submission.test_count}
+                                    </span>
+                                    {submission.wait_seconds !== null && (
+                                        <span>
+                                            Wait time:{" "}
+                                            {formatSeconds(submission.wait_seconds)}
+                                        </span>
+                                    )}
+                                    {submission.execution_seconds !== null && (
+                                        <span>
+                                            Execution time:{" "}
+                                            {formatSeconds(
+                                                submission.execution_seconds,
+                                            )}
+                                        </span>
+                                    )}
+                                </p>
+                            )}
+                            {error && (
+                                <button
+                                    onClick={() => void retryResultPoll()}
+                                    type="button"
+                                >
+                                    Retry result check
+                                </button>
+                            )}
+                            <button
+                                disabled={isRunning}
+                                onClick={() => {
+                                    setSubmission(null);
+                                    setComplexity(null);
+                                    setError(null);
+                                }}
+                                type="button"
+                            >
+                                Clear result
+                            </button>
                             {!submission.is_practice_run && submission.done && (
                                 <section aria-labelledby="complexity-heading">
                                     <h4 id="complexity-heading">
@@ -626,10 +880,19 @@ export default function ProblemPage() {
                                             result is unaffected.
                                         </p>
                                     ) : complexity.error_code === "request_failed" ? (
-                                        <p>
-                                            Could not load the complexity estimate. Try
-                                            refreshing the page.
-                                        </p>
+                                        <>
+                                            <p>
+                                                Could not load the complexity estimate.
+                                            </p>
+                                            <button
+                                                onClick={() =>
+                                                    void retryComplexityPoll()
+                                                }
+                                                type="button"
+                                            >
+                                                Retry complexity check
+                                            </button>
+                                        </>
                                     ) : (
                                         <p>
                                             No complexity estimate was recorded for this
@@ -662,7 +925,42 @@ export default function ProblemPage() {
                                             <li key={result.case_order}>
                                                 Test {result.case_order}:{" "}
                                                 {result.friendly_message}
-                                                {result.stdout && (
+                                                {isCustomRun && (
+                                                    <>
+                                                        <p>
+                                                            Input:{" "}
+                                                            <code>{result.input}</code>
+                                                        </p>
+                                                        {result.expected_output !==
+                                                            null && (
+                                                            <p>
+                                                                Expected:{" "}
+                                                                <code>
+                                                                    {result.expected_output ===
+                                                                    ""
+                                                                        ? "(empty output)"
+                                                                        : result.expected_output}
+                                                                </code>
+                                                            </p>
+                                                        )}
+                                                        {result.phase ===
+                                                            "complete" && (
+                                                            <div>
+                                                                <span>
+                                                                    Actual output:
+                                                                </span>
+                                                                <pre>
+                                                                    {result.stdout ===
+                                                                    ""
+                                                                        ? "(empty output)"
+                                                                        : (result.stdout ??
+                                                                          "(no output)")}
+                                                                </pre>
+                                                            </div>
+                                                        )}
+                                                    </>
+                                                )}
+                                                {!isCustomRun && result.stdout && (
                                                     <pre>{result.stdout}</pre>
                                                 )}
                                                 {result.stderr && (

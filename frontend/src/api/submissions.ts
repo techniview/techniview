@@ -6,7 +6,7 @@ export type SubmissionResult = {
     phase: ExecutionPhase;
     friendly_message: string;
     input: string;
-    expected_output: string;
+    expected_output: string | null;
     stdout: string | null;
     stderr: string | null;
     compile_output: string | null;
@@ -36,6 +36,7 @@ export type Submission = {
     is_late: boolean;
     late_approved: boolean;
     passed_count: number;
+    completed_count: number;
     test_count: number;
     public_results: SubmissionResult[];
     primary_error: string | null;
