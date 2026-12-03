@@ -29,6 +29,7 @@ jobs:
       deploy: ${{ steps.areas.outputs.deploy }}
       backend_image: ${{ steps.areas.outputs.backend_image }}
       frontend_image: ${{ steps.areas.outputs.frontend_image }}
+      monitoring: ${{ steps.areas.outputs.monitoring }}
       runner_image: ${{ steps.areas.outputs.runner_image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,6 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: sudo apt-get update && sudo apt-get install --yes shellcheck
       - run: ./scripts/ci/lint-workflows.sh
+      - run: ./scripts/ci/test-monitoring-detection.sh
 
   backend:
     name: Backend checks
@@ -97,7 +99,7 @@ jobs:
         working-directory: frontend
       - run: npm test
         working-directory: frontend
-      - run: npm run build
+      - run: npm run test:browser
         working-directory: frontend
 
   integration:
@@ -115,7 +117,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_REPOSITORY" --password-stdin
-      - run: REQUIRE_BAKED_GO_JUDGE=1 make integration
+      - if: needs.detect.outputs.runner_image == 'true'
+        run: |
+          ./scripts/ci/build-go-judge-image.sh techniview-go-judge:ci
+          ./scripts/ci/test-runner-exclusions.sh techniview-go-judge:ci
+          LOCAL_GO_JUDGE=1 GO_JUDGE_IMAGE=techniview-go-judge:ci make integration
+      - if: needs.detect.outputs.runner_image != 'true'
+        run: REQUIRE_BAKED_GO_JUDGE=1 make integration
       - name: Install pinned restic version
         run: |
           set -euo pipefail
@@ -142,7 +150,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: for script in scripts/gpu-deploy scripts/backup-mysql.sh scripts/prepare-docker-volumes.sh; do bash -n "$script"; done
+      - run: for script in scripts/gpu-deploy scripts/backup-mysql.sh scripts/restore-mysql.sh scripts/prepare-docker-volumes.sh; do bash -n "$script"; done
       - run: docker compose --env-file /dev/null -f docker-compose.yml config -q
       - run: docker compose --env-file /dev/null -f compose.integration.yml config -q
       - run: docker compose --env-file .env.production.example -f compose.production.yml config -q
@@ -165,23 +173,30 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build -f frontend/Dockerfile.prod -t techniview-frontend:ci frontend
+      - name: Verify frontend build contexts
+        run: |
+          mkdir -p frontend/node_modules
+          touch frontend/node_modules/.host-only-marker
+          docker build -f frontend/Dockerfile -t techniview-frontend-dev:ci frontend
+          docker build -f frontend/Dockerfile.prod --target build -t techniview-frontend-build:ci frontend
+          for image in techniview-frontend-dev:ci techniview-frontend-build:ci; do
+            docker run --rm "$image" test ! -e /app/node_modules/.host-only-marker
+          done
+          docker build -f frontend/Dockerfile.prod -t techniview-frontend:ci frontend
 
-  runner-image:
-    name: go-judge production image
+  monitoring:
     needs: detect
-    if: needs.detect.outputs.runner_image == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || needs.detect.outputs.full == 'true')
+    if: needs.detect.outputs.monitoring == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: ./scripts/ci/build-go-judge-image.sh techniview-go-judge:ci
-      - run: ./scripts/ci/check-go-judge-image.sh techniview-go-judge:ci
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: ./scripts/ci/check-monitoring.sh
 
   ci:
     name: CI
     if: ${{ always() }}
-    needs: [detect, workflows, backend, frontend, integration, deploy, backend-image, frontend-image, runner-image]
+    needs: [detect, workflows, backend, frontend, integration, deploy, backend-image, frontend-image, monitoring]
     runs-on: ubuntu-latest
     steps:
       - name: Require detection and every applicable check to pass

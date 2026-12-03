@@ -2,8 +2,9 @@
 set -euo pipefail
 image=${1:?go-judge image is required}
 docker run --rm --network none --entrypoint sh "$image" -ec '
-  ! command -v ruby
-  ! command -v isolate
+  for executable in ruby isolate; do
+    if command -v "$executable"; then echo "Unexpected executable: $executable" >&2; exit 1; fi
+  done
   go-judge -version
   test -x /usr/bin/prlimit
   /opt/python/bin/python3.14 -I -B - <<'PY'

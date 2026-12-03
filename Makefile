@@ -63,7 +63,10 @@ integration:
 	@set -e; \
 	cleanup() { status=$$?; if [ $$status -ne 0 ]; then docker compose --env-file /dev/null -f compose.integration.yml logs --tail=100 backend app_worker || true; fi; docker compose --env-file /dev/null -f compose.integration.yml down --volumes --remove-orphans || true; exit $$status; }; \
 	trap cleanup EXIT; \
-	if [ -n "$$GO_JUDGE_IMAGE" ] && docker pull "$$GO_JUDGE_IMAGE" >/dev/null 2>&1; then \
+	if [ "$${LOCAL_GO_JUDGE:-0}" = 1 ]; then \
+		expected_image=$$(docker image inspect --format '{{.Id}}' "$$GO_JUDGE_IMAGE"); \
+		override_args="-f compose.baked-go-judge.yml"; \
+	elif [ -n "$$GO_JUDGE_IMAGE" ] && docker pull "$$GO_JUDGE_IMAGE" >/dev/null 2>&1; then \
 		override_args="-f compose.baked-go-judge.yml"; \
 		echo "using the baked go-judge image $$GO_JUDGE_IMAGE"; \
 	elif [ "$${REQUIRE_BAKED_GO_JUDGE:-0}" = 1 ]; then \
@@ -76,6 +79,10 @@ integration:
 	fi; \
 	docker compose --env-file /dev/null -f compose.integration.yml $$override_args build tests; \
 	docker compose --env-file /dev/null -f compose.integration.yml $$override_args up -d --build --wait --wait-timeout 180 mysql network-probe backend go-judge app_worker; \
+	if [ "$${LOCAL_GO_JUDGE:-0}" = 1 ]; then \
+		container=$$(docker compose --env-file /dev/null -f compose.integration.yml ps -q go-judge); \
+		test "$$(docker inspect --format '{{.Image}}' "$$container")" = "$$expected_image"; \
+	fi; \
 	network_targets=$$(docker compose --env-file /dev/null -f compose.integration.yml $$override_args exec -T go-judge /opt/python/bin/python3.14 - < scripts/probe-runner-network.py); \
 	docker compose --env-file /dev/null -f compose.integration.yml $$override_args run --rm --no-deps -e SANDBOX_NETWORK_PROBE_TARGETS="$$network_targets" tests python -m pytest -v integration --override-ini=pythonpath=.
 
