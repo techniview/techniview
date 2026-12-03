@@ -1,8 +1,11 @@
+import { loader } from "@monaco-editor/react";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { applyTheme, type Theme } from "./theme";
 import "./components/AppBrand.css";
+
+loader.config({ paths: { vs: `${import.meta.env.BASE_URL}monaco/vs` } });
 
 const savedTheme = localStorage.getItem("techniview-theme");
 const theme: Theme =

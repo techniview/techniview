@@ -274,3 +274,46 @@ def test_summary_refresh_uses_current_reads(db_session):
         ]
         assert reads
         assert all("FOR UPDATE" in sql for sql in reads)
+
+
+@pytest.mark.anyio
+async def test_batch_analytics_match_detail_and_require_staff(
+    teacher_client, student_client, db_session
+):
+    from app.models import Assignment, AssignmentRecipient
+
+    student, membership, item = context(db_session)
+    repeated = Assignment(
+        course_id=membership.course_id,
+        title="Review",
+        assigned_by_membership_id=item.assignment.assigned_by_membership_id,
+        state=item.assignment.state,
+        items=[AssignmentItem(problem_id=item.problem_id, item_order=1)],
+    )
+    db_session.add(repeated)
+    db_session.flush()
+    db_session.add(
+        AssignmentRecipient(
+            assignment_id=repeated.id,
+            membership_id=membership.id,
+            course_id=membership.course_id,
+        )
+    )
+    db_session.commit()
+    base = f"/api/courses/{membership.course_id}/analytics"
+    detail = await teacher_client.get(
+        f"{base}/students/{student.id}/problems/{item.problem_id}"
+    )
+    assert detail.status_code == 200
+    assert detail.json()["metrics"]["assigned_count"] == 2
+    for suffix in (
+        f"problems/{item.problem_id}/students",
+        f"students/{student.id}/problems",
+    ):
+        path = f"{base}/{suffix}"
+        assert (await student_client.get(path)).status_code == 403
+        response = await teacher_client.get(path)
+        assert detail.json() in response.json()
+        assert (
+            await teacher_client.get(path, params={"assignment_id": 999999})
+        ).json() == []

@@ -241,3 +241,25 @@ export function getStudentProblemAnalytics(
         `/api/courses/${courseId}/analytics/students/${studentId}/problems/${problemId}`,
     );
 }
+
+export function getProblemStudentMetrics(
+    courseId: number,
+    problemId: number,
+    signal: AbortSignal,
+) {
+    return apiRequest<StudentProblemAnalytics[]>(
+        `/api/courses/${courseId}/analytics/problems/${problemId}/students`,
+        { signal },
+    );
+}
+
+export function getStudentProblemMetrics(
+    courseId: number,
+    studentId: number,
+    signal: AbortSignal,
+) {
+    return apiRequest<StudentProblemAnalytics[]>(
+        `/api/courses/${courseId}/analytics/students/${studentId}/problems`,
+        { signal },
+    );
+}

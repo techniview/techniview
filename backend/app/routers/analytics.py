@@ -48,6 +48,7 @@ def _course_records(
     course_id: int,
     assignment_id: int | None = None,
     student_id: int | None = None,
+    problem_id: int | None = None,
 ) -> list[tuple[Problem, int, MetricRecord]]:
     query = (
         select(
@@ -80,6 +81,8 @@ def _course_records(
             AssignmentRecipient.removed_at.is_(None),
         )
     )
+    if problem_id is not None:
+        query = query.where(Problem.id == problem_id)
     if assignment_id is not None:
         query = query.where(Assignment.id == assignment_id)
     if student_id is not None:
@@ -265,6 +268,58 @@ def student_problem_analytics(
         "problem": problem_summary(rows[0][0]),
         "metrics": calculate_metrics([record for _problem, record in rows]),
     }
+
+
+@router.get(
+    "/courses/{course_id}/analytics/problems/{problem_id}/students",
+    response_model=list[StudentProblemAnalyticsResponse],
+)
+def problem_students(
+    course_id: int,
+    problem_id: int,
+    db: DbSession,
+    _membership: StaffMembership,
+    assignment_id: int | None = None,
+):
+    return _student_problem_rows(db, course_id, assignment_id, problem_id=problem_id)
+
+
+@router.get(
+    "/courses/{course_id}/analytics/students/{student_id}/problems",
+    response_model=list[StudentProblemAnalyticsResponse],
+)
+def student_problems(
+    course_id: int,
+    student_id: int,
+    db: DbSession,
+    _membership: StaffMembership,
+    assignment_id: int | None = None,
+):
+    return _student_problem_rows(db, course_id, assignment_id, student_id=student_id)
+
+
+def _student_problem_rows(
+    db, course_id, assignment_id, *, problem_id=None, student_id=None
+):
+    groups: dict[tuple[int, int], tuple[Problem, list[MetricRecord]]] = {}
+    for problem, owner_id, record in _course_records(
+        db, course_id, assignment_id, student_id, problem_id
+    ):
+        groups.setdefault((owner_id, problem.id), (problem, []))[1].append(record)
+    if not groups:
+        return []
+    owner_ids = {owner_id for owner_id, _ in groups}
+    students = {
+        user.id: user for user in db.scalars(select(User).where(User.id.in_(owner_ids)))
+    }
+    return [
+        {
+            "student": students[key[0]],
+            "problem": problem_summary(groups[key][0]),
+            "metrics": calculate_metrics(groups[key][1]),
+        }
+        for key in sorted(groups)
+    ]
 
 
 @router.get("/courses/{course_id}/exports/grades.csv")

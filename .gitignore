@@ -225,3 +225,5 @@ frontend/dist/
 
 # Disposable integration verification artifacts
 test-results/
+
+frontend/public/monaco/

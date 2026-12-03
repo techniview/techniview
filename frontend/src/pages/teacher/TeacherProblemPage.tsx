@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import {
     getAllClassAnalytics,
     getAllClassMembers,
-    getStudentProblemAnalytics,
+    getStudentProblemMetrics,
     getStaffCourses,
     type ClassMember,
     type Course,
@@ -125,49 +125,47 @@ export default function TeacherProblemPage() {
     useEffect(() => {
         if (!course || !selectedStudentId) {
             setRows([]);
+            setIsLoadingProgress(false);
             return;
         }
 
-        let isCurrent = true;
+        const controller = new AbortController();
         setIsLoadingProgress(true);
-        const studentId = Number(selectedStudentId);
-
-        Promise.all(
-            problems.map(async ({ problem }) => {
-                try {
-                    const result = await getStudentProblemAnalytics(
-                        course.id,
-                        studentId,
-                        problem.id,
-                    );
-                    return {
-                        problem,
-                        metrics: result.metrics,
-                        unavailable: false,
-                    };
-                } catch {
-                    return {
+        void getStudentProblemMetrics(
+            course.id,
+            Number(selectedStudentId),
+            controller.signal,
+        )
+            .then((results) => {
+                if (controller.signal.aborted) return;
+                const metricsById = new Map(
+                    results.map((row) => [row.problem.id, row.metrics]),
+                );
+                setRows(
+                    problems.map(({ problem }) => {
+                        const metrics = metricsById.get(problem.id);
+                        return {
+                            problem,
+                            metrics: metrics ?? null,
+                            unavailable: metrics === undefined,
+                        };
+                    }),
+                );
+            })
+            .catch(() => {
+                if (controller.signal.aborted) return;
+                setRows(
+                    problems.map(({ problem }) => ({
                         problem,
                         metrics: null,
                         unavailable: true,
-                    };
-                }
-            }),
-        )
-            .then((problemRows) => {
-                if (isCurrent) {
-                    setRows(problemRows);
-                }
+                    })),
+                );
             })
             .finally(() => {
-                if (isCurrent) {
-                    setIsLoadingProgress(false);
-                }
+                if (!controller.signal.aborted) setIsLoadingProgress(false);
             });
-
-        return () => {
-            isCurrent = false;
-        };
+        return () => controller.abort();
     }, [course, problems, selectedStudentId]);
 
     if (isLoading) {

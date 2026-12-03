@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import "./LoginPage.css";
 import BrandLogo from "../components/BrandLogo";
+import { ApiRequestError } from "../api/client";
 import { login } from "../api/auth";
 import { useAuth } from "../auth/useAuth";
 
@@ -11,7 +12,7 @@ function dashboardForRole(role: "student" | "professor"): string {
 
 export default function LoginPage() {
     const navigate = useNavigate();
-    const { refreshUser } = useAuth();
+    const { acceptLogin } = useAuth();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -28,10 +29,20 @@ export default function LoginPage() {
         setIsSubmitting(true);
         try {
             const user = await login(normalizedEmail, password);
-            await refreshUser();
+            acceptLogin(user);
             navigate(dashboardForRole(user.role), { replace: true });
-        } catch {
-            setError("The email or password is incorrect.");
+        } catch (cause) {
+            if (cause instanceof ApiRequestError && cause.status === 401) {
+                setError("The email or password is incorrect.");
+            } else if (cause instanceof ApiRequestError && cause.status === 429) {
+                setError("Too many sign-in attempts. Try again later.");
+            } else if (cause instanceof ApiRequestError) {
+                setError("The sign-in service is unavailable. Try again later.");
+            } else {
+                setError(
+                    "Could not reach the sign-in service. Check your connection and try again.",
+                );
+            }
         } finally {
             setIsSubmitting(false);
         }
