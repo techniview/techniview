@@ -14,5 +14,5 @@ restic backup --stdin-filename techniview.sql --stdin-from-command -- \
   'set -eu
   MYSQL_PWD=$(cat "${MYSQL_PASSWORD_FILE:?MYSQL_PASSWORD_FILE is required}")
   export MYSQL_PWD
-  exec mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF \
+  exec mysqldump --hex-blob --single-transaction --no-tablespaces --set-gtid-purged=OFF \
     --routines --triggers -u "$MYSQL_USER" "$MYSQL_DATABASE"'
