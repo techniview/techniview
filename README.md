@@ -6,7 +6,7 @@ LeetCode-style practice problems with class tracking attached. Built so intervie
 
 # TechniView — Final Design Report
 
-**Team:** Ryan Sippy, Jason Bellerjeau, and Derek Corniello  
+**Team:** Ryan Sippy, Jason Bellerjeau, and Derek Corniello
 **Faculty advisor:** Professor William Hawkins III
 
 ## Table of contents
@@ -24,7 +24,7 @@ LeetCode-style practice problems with class tracking attached. Built so intervie
 
 ## 1. Team names including the advisor, and a project abstract
 
-**Team:** Ryan Sippy, Jason Bellerjeau, Derek Corniello  
+**Team:** Ryan Sippy, Jason Bellerjeau, Derek Corniello
 **Advisor:** Professor William Hawkins III
 
 **Abstract:** TechniView connects Python coding practice to college coursework. Students solve problems in a browser, receive sandboxed test results, and track progress. Professors curate problems, create assignments, and review class analytics. The team built a React and FastAPI application backed by MySQL and a separate code runner.
@@ -142,9 +142,15 @@ Over the course of the semester, I grew significantly in my ability to create an
 
 One decision I am particulary proud of is the frontend decisions.  I was in charge of all of the design decisions including what statistics were shown, where, and how they were shown, along with how the user will interact with the platform.  I am very proud of how the whole frontend of the platform turned out.  One decision I would change would be to not procrastinate so much on polishing the frontend.  I put it off until near the end of the semester, which resulted in a large workload near the end of the semester.
 
-The least certain part of our current design remains the robustness of the integration boundary between the frontend Code Runner and backend execution and data services under edge-case conditions.  This is something that we will have to test extensively as we progress next semester.  
+The least certain part of our current design remains the robustness of the integration boundary between the frontend Code Runner and backend execution and data services under edge-case conditions.  This is something that we will have to test extensively as we progress next semester.
 
 - Derek Self-Assessment:
+
+This semester I learned how much work sits behind a simple "Run" button. I built FastAPI endpoints and account workflows, then spent more time on grading, retries, and the separate runner. The design documents helped me explain those choices to the rest of the team.
+
+I am proud of the move from our internal Judge0 fork to standalone go-judge. It made the runner setup easier to understand, and we made uncertain job outcomes visible instead of quietly running them again. If I could revisit the schedule, I would get the target-host checks underway earlier. Local tests cannot tell us everything about isolation and capacity on the machine we will actually use.
+
+The biggest open question is whether the runner behaves as expected on that host. Its container needs privileged cgroup access, so we still need to check the limits, network boundary, and load there before a pilot. That is the part I would focus on next semester.
 
 - Jason Self-Assessment:
 ## 8. Professional Biographies
@@ -182,6 +188,8 @@ There have been no expenses so far in the project.  We are using UC hosting reso
 ### Evidence of effort
 
 [Ryan Project Notebood](docs/notebooks/sippy_notebook.md)
+
+[Derek Project Notebook](notebooks/corniello_notebook.md) ([PDF](notebooks/corniello_notebook.pdf))
 
 [Commit Log](https://github.com/techniview/techniview/commits/main/)
 
