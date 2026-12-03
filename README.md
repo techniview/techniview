@@ -125,7 +125,7 @@ TechniView handles student accounts, course membership, submissions, and perform
 
 The code runner executes untrusted programs. The design separates it from the application and applies CPU and memory limits, but the runner container requires privileged access for cgroup v2. This creates a material host-level risk and makes isolation testing on the target runner an acceptance gate. Cost and access to campus computing also shape the design: the requirements set a $0 UC resource assumption and a $200-per-semester AWS ceiling, both of which require validation against actual allocations and spend.
 
-Research participation must be voluntary and independent of course grades. Before recruiting participants, the team must obtain the applicable UC IRB determination and use the approved consent process. Accessibility is also a professional responsibility: WCAG 2.1 AA is specified, but the audit remains to be completed. These limits are represented as explicit requirements and test cases rather than claims that compliance or approval has already been achieved. See [requirements and constraints](docs/design/requirements_document.md), [test gates](docs/Test_Plan.md), and [pilot participation form](docs/TECHNIVIEW_CONSENT_FORM.md) ([PDF](docs/TECHNIVIEW_CONSENT_FORM.pdf)).
+Research participation must be voluntary and independent of course grades. Before recruiting participants, the team must obtain the applicable UC IRB determination and use the approved consent process. Accessibility is also a professional responsibility: WCAG 2.1 AA is specified, but the audit remains to be completed. These limits are represented as explicit requirements and test cases rather than claims that compliance or approval has already been achieved. See [requirements and constraints](docs/design/requirements_document.md), [test gates](docs/Test_Plan.md), and the [pilot participation form (PDF)](docs/TECHNIVIEW_CONSENT_FORM.pdf).
 
 ## 6. PPT Slideshow
 
@@ -167,7 +167,7 @@ The biggest open question is data retention for the pilot. Withdrawn students ke
 
 ## 9. Budget
 
-There have been no expenses so far in the project.  We are using UC hosting resources. The planned verification is [TC-11](docs/Test_Plan.md#4-test-cases).
+There have been no expenses so far in the project. UC loans a GPU host to university students for the project at no charge. Its value to the team is $0 in billed hosting costs; a market rental value has not been provided. The planned verification is [TC-11](docs/Test_Plan.md#4-test-cases).
 
 ## 10. Appendix
 
@@ -195,7 +195,9 @@ There have been no expenses so far in the project.  We are using UC hosting reso
 
 [Ryan Project Notebood](docs/notebooks/sippy_notebook.md)
 
-[Derek Project Notebook](notebooks/corniello_notebook.md) ([PDF](notebooks/corniello_notebook.pdf))
+[Jason Project Notebook](docs/notebooks/bellerjeau_notebook.md) ([PDF](docs/notebooks/bellerjeau_notebook.pdf))
+
+[Derek Project Notebook](docs/notebooks/corniello_notebook.md) ([PDF](docs/notebooks/corniello_notebook.pdf))
 
 [Commit Log](https://github.com/techniview/techniview/commits/main/)
 
