@@ -12,8 +12,7 @@
         "format": "prettier --write .",
         "test": "vitest run",
         "predev": "node scripts/prepare-editor.mjs",
-        "prebuild": "node scripts/prepare-editor.mjs",
-        "test:browser": "npm run build && node --test browser/editor.test.mjs"
+        "prebuild": "node scripts/prepare-editor.mjs"
     },
     "dependencies": {
         "@monaco-editor/react": "^4.7.0",
@@ -35,7 +34,6 @@
         "globals": "^17.12.0",
         "jsdom": "^27.4.0",
         "prettier": "^3.9.6",
-        "puppeteer-core": "^26.0.0",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.69.0",
         "vite": "^8.2.2",

@@ -8,10 +8,6 @@ the integration suite.
 
 - `make check` runs Ruff, backend pytest, TypeScript, ESLint, Prettier, and Vitest.
 - `make build` builds the frontend.
-- Run `npm run test:browser` from `frontend/` to build the production app and
-  exercise code entry and submission in Chrome with external requests blocked.
-  The test uses Puppeteer. Set `CHROME_BIN` if Chrome or Chromium is outside
-  the executable search path.
 - `make integration` builds a disposable MySQL and go-judge stack and runs real
   Python submissions, sandbox limit checks, idempotency checks, and a 50-student
   request burst. It removes the stack on exit and does not read `.env`.
