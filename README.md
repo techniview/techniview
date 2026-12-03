@@ -187,6 +187,7 @@ There have been no expenses so far in the project.  We are using UC hosting reso
 
 - [Advisor review recorded in the technical specification](docs/design/technical_specification.md#record-of-advisor-review)
 - [November 16, 2026 advisor feedback](presentation/Advisor_Feedback.md)
+- [Signed advisor assessment](docs/Advisor_Assessment_Form.pdf)
 - [November 16, 2026 presentation rehearsal](presentation/Run_Sheet.md#rehearsal-log)
 - [Design peer review notes](docs/design/Peer_Review_Notes.md)
 
