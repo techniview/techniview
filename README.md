@@ -153,6 +153,11 @@ I am proud of the move from our internal Judge0 fork to standalone go-judge. It 
 The biggest open question is whether the runner behaves as expected on that host. Its container needs privileged cgroup access, so we still need to check the limits, network boundary, and load there before a pilot. That is the part I would focus on next semester.
 
 - Jason Self-Assessment:
+This semester I learned how much design work a coding platform needs before any code is written. I owned the data side of TechniView, starting with the User Data DB and Question DB in D0 and carrying them into the D1 data model. I also sourced the problem dataset and led the ethics statement. That work taught me to think about consent, retention, and what student data we should not collect, not just how to store it. My course load was heavy this term, which limited my time, but I delivered the pieces assigned to me.
+
+I am proud of the decision to keep both logical data stores in a single MySQL database. It kept the joins between problems, submissions, and progress simple, and it is still the design the application runs on. If I could change one thing, I would record the dataset's source and license when I first added it to the repository. Leaving that undocumented created an open question in our design review that took time to resolve later.
+
+The biggest open question is data retention for the pilot. Withdrawn students keep their records through a membership status so analytics stay accurate, but how long identifiable data can be kept depends on the UC IRB determination, which is still pending. That answer could change how we store and export student data, so it is the part I would focus on next semester.
 ## 8. Professional Biographies
 
 - **Ryan Sippy** works on the React and TypeScript user experience, student and professor workflows, and browser accessibility. The [task list](docs/design/Tasklist.md) records frontend tasks assigned to Ryan. Here is his [Bio](docs/Biographies/RyanSippyProfessionalBiography.md)
