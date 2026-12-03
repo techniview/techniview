@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 
 from ..core.config import settings
 from ..models import (
@@ -152,7 +152,7 @@ def classify_code(
             client.close()
 
 
-def claim_analysis(db, *, now: datetime | None = None) -> ComplexityAnalysis | None:
+def claim_analysis(db, *, now: datetime | None = None) -> tuple[int, int] | None:
     now = now or datetime.now(UTC).replace(tzinfo=None)
     lease_seconds = max(
         settings.WORKER_LEASE_SECONDS,
@@ -177,6 +177,7 @@ def claim_analysis(db, *, now: datetime | None = None) -> ComplexityAnalysis | N
         .order_by(ComplexityAnalysis.submission_id)
         .limit(1)
         .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
     )
     if row is None:
         db.commit()
@@ -184,51 +185,55 @@ def claim_analysis(db, *, now: datetime | None = None) -> ComplexityAnalysis | N
     row.status = ComplexityAnalysisStatus.PROCESSING
     row.claimed_at = now
     row.attempt_count += 1
+    claim = (row.submission_id, row.attempt_count)
     db.commit()
-    return row
+    return claim
 
 
-def process_analysis(db, analysis_id: int) -> bool:
-    analysis = db.get(ComplexityAnalysis, analysis_id)
-    if analysis is None:
-        return False
+def process_analysis(db, analysis_id: int, attempt: int) -> bool:
+    owned = update(ComplexityAnalysis).where(
+        ComplexityAnalysis.submission_id == analysis_id,
+        ComplexityAnalysis.status == ComplexityAnalysisStatus.PROCESSING,
+        ComplexityAnalysis.attempt_count == attempt,
+    )
     submission = db.get(Submission, analysis_id)
     problem = db.get(Problem, submission.problem_id) if submission else None
     if submission is None or problem is None:
-        analysis.status = ComplexityAnalysisStatus.FAILED
-        analysis.error_code = "submission_missing"
+        db.execute(
+            owned.values(
+                status=ComplexityAnalysisStatus.FAILED, error_code="submission_missing"
+            )
+        )
         db.commit()
         return True
     code, title, statement = submission.source_code, problem.title, problem.prompt
-    db.commit()  # Release database resources before the potentially slow model call.
+    db.commit()
     try:
         time_label, space_label = classify_code(code, title, statement)
     except ComplexityError as error:
-        analysis = db.get(ComplexityAnalysis, analysis_id)
-        if analysis is None:
-            return True
-        analysis.error_code = error.code
         if (
             error.code != "code_too_large"
-            and analysis.attempt_count < settings.BIG_O_ANALYSIS_MAX_ATTEMPTS
+            and attempt < settings.BIG_O_ANALYSIS_MAX_ATTEMPTS
         ):
-            analysis.status = ComplexityAnalysisStatus.QUEUED
-            retry_at = datetime.now(UTC).replace(tzinfo=None)
-            analysis.next_attempt_at = retry_at + timedelta(
-                seconds=min(30 * (2 ** (analysis.attempt_count - 1)), 300)
+            retry_at = datetime.now(UTC).replace(tzinfo=None) + timedelta(
+                seconds=min(30 * (2 ** (attempt - 1)), 300)
+            )
+            result = owned.values(
+                status=ComplexityAnalysisStatus.QUEUED, next_attempt_at=retry_at
             )
         else:
-            analysis.status = ComplexityAnalysisStatus.FAILED
-        db.commit()
-        return True
-    analysis = db.get(ComplexityAnalysis, analysis_id)
-    if analysis is not None:
-        analysis.time_complexity = time_label
-        analysis.space_complexity = space_label
-        analysis.error_code = None
-        analysis.status = ComplexityAnalysisStatus.COMPLETE
-        analysis.analyzed_at = datetime.now(UTC).replace(tzinfo=None)
-        db.commit()
+            result = owned.values(status=ComplexityAnalysisStatus.FAILED)
+        result = result.values(error_code=error.code)
+    else:
+        result = owned.values(
+            time_complexity=time_label,
+            space_complexity=space_label,
+            error_code=None,
+            status=ComplexityAnalysisStatus.COMPLETE,
+            analyzed_at=datetime.now(UTC).replace(tzinfo=None),
+        )
+    db.execute(result)
+    db.commit()
     return True
 
 
@@ -238,7 +243,7 @@ def process_next_analysis(db) -> bool:
     row = claim_analysis(db)
     if row is None:
         return False
-    return process_analysis(db, row.submission_id)
+    return process_analysis(db, *row)
 
 
 def analysis_response(analysis: ComplexityAnalysis | None) -> dict[str, Any]:

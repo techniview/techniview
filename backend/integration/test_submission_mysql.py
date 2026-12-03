@@ -274,3 +274,64 @@ def test_concurrent_retries_with_one_idempotency_key_create_one_run(database, cl
         (response.status_code, response.text) for response in responses
     ]
     assert len({response.json()["id"] for response in responses}) == 1
+
+
+@pytest.mark.parametrize("late_error", [False, True])
+def test_expired_analysis_worker_cannot_replace_newer_result(
+    database, monkeypatch, late_error
+):
+    from datetime import UTC, datetime, timedelta
+
+    from app.core.db import SessionLocal
+    from app.models import (
+        ComplexityAnalysis,
+        ComplexityAnalysisStatus,
+        Problem,
+        Submission,
+        SubmissionStatus,
+        User,
+    )
+    from app.services import complexity_analysis as service
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    submission = Submission(
+        student_id=database.scalar(select(User.id).limit(1)),
+        problem_id=database.scalar(select(Problem.id).limit(1)),
+        source_code="pass",
+        status=SubmissionStatus.PASSED,
+        completed_at=now,
+    )
+    database.add(submission)
+    database.flush()
+    submission_id = submission.id
+    database.add(
+        ComplexityAnalysis(
+            submission_id=submission_id,
+            model="test",
+            prompt_version="1",
+            status=ComplexityAnalysisStatus.QUEUED,
+        )
+    )
+    database.commit()
+    first = service.claim_analysis(database, now=now)
+    assert first == (submission_id, 1)
+
+    def finish_new_claim(*args):
+        with SessionLocal() as second:
+            claim = service.claim_analysis(second, now=now + timedelta(days=1))
+            assert claim == (submission_id, 2)
+            monkeypatch.setattr(
+                service, "classify_code", lambda *args: ("O(n)", "O(1)")
+            )
+            service.process_analysis(second, *claim)
+        if late_error:
+            raise service.ComplexityError("timeout")
+        return "O(1)", "O(n)"
+
+    monkeypatch.setattr(service, "classify_code", finish_new_claim)
+    service.process_analysis(database, *first)
+    database.expire_all()
+    saved = database.get(ComplexityAnalysis, submission_id)
+    assert saved.status == ComplexityAnalysisStatus.COMPLETE
+    assert (saved.time_complexity, saved.space_complexity) == ("O(n)", "O(1)")
+    assert saved.error_code is None
