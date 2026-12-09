@@ -19,16 +19,34 @@ a Grafana password. Set `PUBLIC_HOST` to the GPU's public hostname, then run
 for pilot testing. It creates missing secrets under
 `$HOME/.local/share/techniview/secrets`, prepares Docker-managed copies for the
 NFS-backed home directory, builds the app images from this checkout, starts the
-services, waits for health checks, and seeds the demo accounts once. It does
-not replace existing secrets or remove database data.
+services and waits for health checks. Provision the first instructor
+interactively, substituting their name and email.
 
-Demo sign-ins:
+```sh
+docker compose --env-file .env.production -f compose.production.yml exec backend \
+  python -m scripts.provision_instructor "Instructor Name" instructor@example.edu
+```
+
+On an isolated demonstration installation, run `./scripts/gpu-deploy seed-demo`
+to create these fixed sign-ins:
 
 - Teacher: `teacher@techniview.local` / `teacher-demo`
 - Student: `student@techniview.local` / `student-demo`
 
-These are fixed test credentials. Keep the deployment limited to the intended
-VPN audience and remove or change the demo accounts before any broader access.
+Before admitting pilot users to a previously seeded deployment, retire the demo
+accounts and revoke their active sessions. Run this transaction in the application
+database. Disabling the accounts preserves their course and submission history.
+
+```sql
+START TRANSACTION;
+UPDATE users SET disabled_at = UTC_TIMESTAMP()
+WHERE email IN ('teacher@techniview.local', 'student@techniview.local');
+UPDATE user_sessions JOIN users ON users.id = user_sessions.user_id
+SET user_sessions.revoked_at = UTC_TIMESTAMP()
+WHERE users.email IN ('teacher@techniview.local', 'student@techniview.local')
+  AND user_sessions.revoked_at IS NULL;
+COMMIT;
+```
 
 ## Everyday commands
 
@@ -91,6 +109,12 @@ mail` prints captured messages, including sign-in and recovery links. Treat that
 output as sensitive. To enable Resend later, create the `resend_api_key` secret
 file, configure the sender and email mode, then follow the documented secret
 volume rotation procedure before restarting workers.
+
+When upgrading to the first release that checks the complexity claim generation,
+stop every old `complexity_worker` container before starting the new workers.
+An old worker can still write a model result after another worker has claimed
+the same submission. The new workers reclaim interrupted jobs when their leases
+expire. This upgrade uses the existing `attempt_count` column.
 
 The optional complexity worker stays idle unless `BIG_O_OLLAMA_URL` points to
 an Ollama service reachable from the stack. Configure its model and timeout in

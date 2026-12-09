@@ -114,7 +114,7 @@ def test_analysis_failure_retries_without_touching_submission_result(
         "app.services.complexity_analysis.classify_code",
         side_effect=ComplexityError("timeout"),
     ):
-        assert process_analysis(db_session, submission.id) is True
+        assert process_analysis(db_session, submission.id, 1) is True
     db_session.refresh(analysis)
     db_session.refresh(submission)
     assert analysis.status == ComplexityAnalysisStatus.QUEUED

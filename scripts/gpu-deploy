@@ -11,8 +11,9 @@ command=${1:-help}
 
 usage() {
   cat <<'EOF'
-Usage: scripts/gpu-deploy {init|doctor|deploy|warm-ollama|status|logs|down|mail}
-  init     Create the environment and secrets if missing; start and seed demo accounts.
+Usage: scripts/gpu-deploy {init|seed-demo|doctor|deploy|warm-ollama|status|logs|down|mail}
+  init     Create missing configuration and secrets, then start the stack.
+  seed-demo  Create fixed demo accounts on an isolated demonstration deployment.
   doctor   Check Docker access, Compose configuration, and local app route.
   deploy   Build app images from this checkout and start the GPU stack.
   warm-ollama Load the configured model and keep it resident for ten minutes.
@@ -154,8 +155,10 @@ case $command in
     check_local_route
     check_worker_replicas
     warm_ollama
+    echo 'GPU deployment is ready.'
+    ;;
+  seed-demo)
     "${compose[@]}" exec -T backend python -m app.seed
-    echo 'GPU deployment is ready. Demo accounts: teacher@techniview.local / teacher-demo; student@techniview.local / student-demo.'
     ;;
   doctor)
     [[ -f $env_file ]] || { echo "Missing $env_file; run init." >&2; exit 1; }

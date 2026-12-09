@@ -75,6 +75,7 @@ def main():
         compose_file = ROOT / "scripts/tests/backup-mysql-compose.yml"
         project_name = f"techniview-backup-test-{uuid.uuid4().hex[:12]}"
         env["TEST_COMPOSE_PROJECT_NAME"] = project_name
+        env["TEST_APP_IMAGE"] = f"{project_name}-app"
         env["TEST_MYSQL_IMAGE"] = production["services"]["mysql"]["image"]
         env["TEST_MYSQL_ROOT_PASSWORD_FILE"] = str(root_secret)
         env["TEST_MYSQL_PASSWORD_FILE"] = str(secret)
@@ -115,7 +116,8 @@ def main():
             ).stdout.strip()
 
         try:
-            run(*compose, "up", "-d", env=env)
+            run(*compose, "build", "backend", env=env)
+            run(*compose, "up", "-d", "mysql", "backend", "app_worker", env=env)
             container = run(*compose, "ps", "-q", "mysql", env=env).stdout.strip()
             for _ in range(90):
                 health = run(
@@ -132,19 +134,68 @@ def main():
                 raise AssertionError(
                     "Disposable MySQL failed its production healthcheck"
                 )
+            run(
+                *compose, "exec", "-T", "backend", "alembic", "upgrade", "head", env=env
+            )
+            run(*compose, "exec", "-T", "backend", "python", "-m", "app.seed", env=env)
+            sql(
+                "INSERT INTO submissions (student_id, problem_id, source_code, "
+                "status, is_late, completed_at) SELECT u.id, p.id, 'pass', "
+                "'passed', 0, UTC_TIMESTAMP() FROM users u CROSS JOIN problems p "
+                "WHERE u.email='student@techniview.local' LIMIT 1; "
+                "INSERT INTO submission_complexity_analyses "
+                "(submission_id, status, model, prompt_version, attempt_count) "
+                "VALUES (LAST_INSERT_ID(), 'queued', 'test', 'test', 0);"
+            )
             sql(
                 "CREATE TABLE marker (id INT PRIMARY KEY, value VARCHAR(80)); "
                 "INSERT INTO marker VALUES (1, 'restore verified'); "
                 "CREATE PROCEDURE marker_proc() SELECT 'routine verified';"
             )
+            hash_query = "SELECT HEX(join_code_hash) FROM courses;"
+            original_hash = sql(hash_query)
+            assert len(original_hash) == 64
             run("restic", "init", env=env)
             run(str(ROOT / "scripts/backup-mysql.sh"), env=env)
             snapshots = json.loads(run("restic", "snapshots", "--json", env=env).stdout)
             assert len(snapshots) == 1
             dump = run("restic", "dump", "latest", "/techniview.sql", env=env).stdout
             sql("DROP TABLE marker; DROP PROCEDURE marker_proc;")
-            sql(dump)
+            # Start a real analysis worker before recovery. A deliberately broken
+            # import must leave every writer stopped, including this worker.
+            run(*compose, "up", "-d", "complexity_worker", env=env)
+            restore = str(ROOT / "scripts/restore-mysql.sh")
+            dump_file = temporary / "restore.sql"
+            dump_file.write_text(dump + "\nINVALID RESTORE STATEMENT;\n")
+            assert run(restore, str(dump_file), env=env, check=False).returncode != 0
+            assert (
+                run(
+                    *compose,
+                    "ps",
+                    "--status",
+                    "running",
+                    "-q",
+                    "backend",
+                    "app_worker",
+                    "complexity_worker",
+                    env=env,
+                ).stdout.strip()
+                == ""
+            )
             assert sql("SELECT value FROM marker WHERE id=1;") == "restore verified"
+            query = "SELECT attempt_count FROM submission_complexity_analyses;"
+            time.sleep(2)
+            assert sql(query) == "0"
+            dump_file.write_text(dump)
+            run(restore, str(dump_file), env=env)
+            for _ in range(30):
+                if sql(query) == "1":
+                    break
+                time.sleep(1)
+            else:
+                raise AssertionError("Restored analysis was never claimed")
+            assert sql("SELECT value FROM marker WHERE id=1;") == "restore verified"
+            assert sql(hash_query) == original_hash
             assert sql("CALL marker_proc();") == "routine verified"
             secret.write_text("incorrect-password\n")
             failed = run(str(ROOT / "scripts/backup-mysql.sh"), env=env, check=False)
@@ -184,11 +235,12 @@ def main():
             after = json.loads(run("restic", "snapshots", "--json", env=env).stdout)
             assert [item["id"] for item in after] == [item["id"] for item in snapshots]
             print(
-                "PASS: authenticated healthcheck, backup/restore, "
-                "invalid password, partial dump rejection"
+                "PASS: backup/restore, authenticated healthcheck, "
+                "queued analysis recovery, invalid password, partial dump rejection"
             )
         finally:
             run(*compose, "down", "--volumes", env=env)
+            run("docker", "image", "rm", env["TEST_APP_IMAGE"], check=False)
 
 
 if __name__ == "__main__":

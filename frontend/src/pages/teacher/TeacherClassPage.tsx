@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import {
     getAllClassAnalytics,
     getAllClassMembers,
-    getStudentProblemAnalytics,
+    getProblemStudentMetrics,
     getActiveStaffCourse,
     type ClassMember,
     type Course,
@@ -37,10 +37,6 @@ function statusFor(metrics: AnalyticsMetrics | null): string {
         return "In progress";
     }
     return "Completed";
-}
-
-function emptyStudentRow(member: ClassMember): StudentRow {
-    return { member, metrics: null, error: false };
 }
 
 export default function TeacherClassPage() {
@@ -107,41 +103,43 @@ export default function TeacherClassPage() {
     useEffect(() => {
         if (!course || !selectedProblemId) {
             setStudentRows([]);
+            setIsLoadingDetails(false);
             return;
         }
 
-        let isCurrent = true;
+        const controller = new AbortController();
         setIsLoadingDetails(true);
-        const problemId = Number(selectedProblemId);
-
-        Promise.all(
-            members.map(async (member) => {
-                try {
-                    const result = await getStudentProblemAnalytics(
-                        course.id,
-                        member.user_id,
-                        problemId,
-                    );
-                    return { member, metrics: result.metrics, error: false };
-                } catch {
-                    return { ...emptyStudentRow(member), error: true };
-                }
-            }),
+        void getProblemStudentMetrics(
+            course.id,
+            Number(selectedProblemId),
+            controller.signal,
         )
-            .then((rows) => {
-                if (isCurrent) {
-                    setStudentRows(rows);
-                }
+            .then((results) => {
+                if (controller.signal.aborted) return;
+                const metricsById = new Map(
+                    results.map((row) => [row.student.id, row.metrics]),
+                );
+                setStudentRows(
+                    members.map((member) => {
+                        const metrics = metricsById.get(member.user_id);
+                        return {
+                            member,
+                            metrics: metrics ?? null,
+                            error: metrics === undefined,
+                        };
+                    }),
+                );
+            })
+            .catch(() => {
+                if (controller.signal.aborted) return;
+                setStudentRows(
+                    members.map((member) => ({ member, metrics: null, error: true })),
+                );
             })
             .finally(() => {
-                if (isCurrent) {
-                    setIsLoadingDetails(false);
-                }
+                if (!controller.signal.aborted) setIsLoadingDetails(false);
             });
-
-        return () => {
-            isCurrent = false;
-        };
+        return () => controller.abort();
     }, [course, members, selectedProblemId]);
 
     if (isLoading) {

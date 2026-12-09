@@ -1,6 +1,29 @@
 name: ${TEST_COMPOSE_PROJECT_NAME:?Set TEST_COMPOSE_PROJECT_NAME}
 
+x-writer: &writer
+  image: ${TEST_APP_IMAGE:?Set TEST_APP_IMAGE}
+  network_mode: service:mysql
+  environment:
+    DATABASE_URL: mysql+pymysql://backup_test:test-only-password@127.0.0.1/backup_test
+    BIG_O_OLLAMA_URL: http://127.0.0.1:1
+    BIG_O_ANALYSIS_MAX_ATTEMPTS: "1"
+  depends_on:
+    mysql:
+      condition: service_healthy
+
 services:
+  backend:
+    <<: *writer
+    build:
+      context: ../../backend
+      dockerfile: integration/Dockerfile
+    command: sleep infinity
+  app_worker:
+    <<: *writer
+    command: sleep infinity
+  complexity_worker:
+    <<: *writer
+    command: python -m app.worker.complexity
   mysql:
     image: ${TEST_MYSQL_IMAGE:?Set TEST_MYSQL_IMAGE}
     network_mode: none

@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import AppLayout from "./components/AppLayout";
+import ErrorState from "./components/ErrorState";
 import LoadingState from "./components/LoadingState";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
@@ -22,10 +23,19 @@ import TeacherClassesPage from "./pages/teacher/TeacherClassesPage";
 import { useAuth } from "./auth/useAuth";
 
 function RoleHomeRedirect() {
-    const { user, isLoading } = useAuth();
+    const { user, isLoading, sessionUnavailable, refreshUser } = useAuth();
 
     if (isLoading) {
         return <LoadingState message="Checking your session..." />;
+    }
+
+    if (sessionUnavailable) {
+        return (
+            <ErrorState
+                message="We could not check your session."
+                onRetry={() => void refreshUser()}
+            />
+        );
     }
 
     if (user === null) {

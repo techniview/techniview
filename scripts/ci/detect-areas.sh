@@ -35,9 +35,11 @@ workflows=false
 deploy=false
 backend_image=false
 frontend_image=false
+monitoring=false
 runner_image=false
 
 if [[ $full == true ]]; then
+  monitoring=true
   backend=true
   frontend=true
   integration=true
@@ -60,6 +62,10 @@ else
         frontend_image=true
         if [[ $path == frontend/Dockerfile* ]]; then deploy=true; fi
         ;;
+      ops/monitoring/*|scripts/ci/check-monitoring.sh)
+        monitoring=true
+        workflows=true
+        ;;
       go-judge/*)
         runner_image=true
         integration=true
@@ -68,6 +74,7 @@ else
         integration=true
         ;;
       .github/workflows/ci.yml)
+        monitoring=true
         backend=true
         frontend=true
         integration=true
@@ -82,16 +89,19 @@ else
         ;;
       scripts/ci/*)
         workflows=true
+        integration=true
         backend_image=true
         frontend_image=true
         runner_image=true
         ;;
-      scripts/backup-mysql.sh)
+      scripts/backup-mysql.sh|scripts/restore-mysql.sh)
         deploy=true
         workflows=true
         integration=true
         ;;
       scripts/gpu-deploy|scripts/prepare-docker-volumes.sh)
+        backend=true
+        integration=true
         deploy=true
         workflows=true
         ;;
@@ -103,6 +113,7 @@ else
 fi
 
 {
+  printf 'monitoring=%s\n' "$monitoring"
   printf 'full=%s\n' "$full"
   printf 'backend=%s\n' "$backend"
   printf 'frontend=%s\n' "$frontend"

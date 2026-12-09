@@ -21,7 +21,7 @@ docker compose --env-file .env.production -f compose.production.yml \
   exec -T mysql sh -c \
   'set -eu
   MYSQL_PWD=$(cat "${MYSQL_PASSWORD_FILE:?}"); export MYSQL_PWD
-  exec mysqldump --single-transaction --no-tablespaces --set-gtid-purged=OFF \
+  exec mysqldump --hex-blob --single-transaction --no-tablespaces --set-gtid-purged=OFF \
   --routines --triggers -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
   > "$backup_file.partial" && mv "$backup_file.partial" "$backup_file"
 ```
@@ -126,17 +126,12 @@ Restore to a new or stopped deployment with the same application secrets. Take a
 separate backup of the target database first. The restore replaces its contents.
 
 ```sh
-docker compose --env-file .env.production -f compose.production.yml \
-  stop backend app_worker
-docker compose --env-file .env.production -f compose.production.yml \
-  exec -T mysql sh -c \
-  'set -eu
-  MYSQL_PWD=$(cat "${MYSQL_PASSWORD_FILE:?}"); export MYSQL_PWD
-  exec mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
-  < techniview-backup.sql
-docker compose --env-file .env.production -f compose.production.yml \
-  start backend app_worker
+TECHNIVIEW_APP_ENV_FILE=.env.production ./scripts/restore-mysql.sh techniview-backup.sql
 ```
+
+The restore command stops the API, grading workers and complexity workers, then
+verifies all three services have stopped before importing the SQL dump. If the
+import fails, keep the writers stopped and retry with a verified dump.
 
 Check `/api/health` after restart and inspect worker logs for submissions that
 were in flight during the restore. go-judge does not retain execution results.
