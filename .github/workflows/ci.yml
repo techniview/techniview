@@ -99,7 +99,7 @@ jobs:
         working-directory: frontend
       - run: npm test
         working-directory: frontend
-      - run: npm run build
+      - run: npm run test:browser
         working-directory: frontend
 
   integration:
